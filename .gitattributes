@@ -1,0 +1,21 @@
+# Normalize text files and keep scripts portable across operating systems.
+* text=auto eol=lf
+
+# Binary datasets, model state, caches, figures, and office/report exports.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.tif binary
+*.tiff binary
+*.pdf binary
+*.zip binary
+*.sqlite binary
+*.sqlite3 binary
+*.npz binary
+*.npy binary
+*.pt binary
+*.pth binary
+*.safetensors binary
+*.parquet binary
+*.tar.gz binary

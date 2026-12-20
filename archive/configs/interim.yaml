@@ -1,0 +1,9 @@
+# Interim (Phase 1) codec + MILP check, see scripts/run_codec_smoke.py (values mirrored there)
+seed: 0
+n_images: 12
+splits: [train, dev]
+grid: [4, 4]
+bases: [[8, 40], [4, 40]]
+alpha: 0.6
+budget_ratios: [0.15, 0.30, 0.45]
+utility: question-agnostic distortion gain (surrogate; no VLM)

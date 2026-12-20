@@ -1,0 +1,15 @@
+# Teacher-label generation (frozen MedGemma, train/dev images ONLY).
+seed: 0
+splits:            # split -> max QA per image (caps duplicate-question inflation)
+  train: 3
+  dev: 2
+grid: [4, 4]
+bases:             # (down-scale factor, JPEG quality) of the base layer
+  - [8, 40]
+  - [4, 40]
+action_quality:    # action -> (crop down-scale, JPEG quality)
+  low: [2, 50]
+  medium: [1, 50]
+  high: [1, 85]
+batch_size: 16
+target: "length-normalized teacher-forced NLL of the reference answer; delta = L_base - L_iq"

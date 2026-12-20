@@ -1,0 +1,75 @@
+\section{Methodology}\label{sec:method}
+The quality of a solution to~\eqref{eq:mckp} depends on the solver, on the container that sets the costs $c_{iq}$, and
+on the network that predicts the utilities $\hat u_{iq}$.
+
+\subsection{Allocation Solver}
+Problem~\eqref{eq:mckp} is solved as a mixed-integer linear program (MILP) with HiGHS~\cite{huangfu2018highs} through
+SciPy~\cite{virtanen2020scipy}, with a relative optimality gap of zero and a time limit of 10\,s. A small penalty
+$-\epsilon\,c_{iq}$ with $\epsilon=10^{-9}$ breaks ties in favor of the cheaper crop. The length of the encoded payload
+is checked against $B$ before transmission.
+
+\subsection{Compact Container}
+In the original container, every crop is a complete JPEG file, and a grayscale JPEG carries about 190\,B of headers,
+mainly the quantization table (69\,B) and the Huffman tables
+(about 84\,B). For a small crop this is a large share of the stream, and the cost recurs with every crop. The receiver
+already knows the image size, the grid, and the quality settings, so it can rebuild all of these headers except Huffman
+tables that were optimized for the image. Each stream is therefore reduced to a mode byte, the optimized Huffman tables
+when they pay for themselves, and the entropy-coded scan.
+
+The compaction is lossless. The rebuilt image stream equals the original JPEG byte for byte, so the decoded pixels and
+the input of the VLM do not change.
+On the SLAKE dev images, the container saves 145\,B per crop on average (a mean reduction of 29\%) and 159\,B on the
+base layer. To keep the
+comparison matched, the same container is applied to the single-stream JPEG baseline, and AVIF and JPEG~2000 streams
+are stripped of their template headers in the same way.
+
+\subsection{Utility Prediction and Accuracy-Aware Target}\label{sec:learning}
+The container determines the costs in~\eqref{eq:mckp}, and QCAIN determines the utilities. It predicts $\hat u_{iq}$
+from three groups of inputs. The first is a set of frozen
+BiomedCLIP~\cite{zhang2025biomedclip} embeddings of the region, the full image, and the question. The second compares
+the organs named in $Q$ with a localizer that estimates which organs occupy each grid cell and was trained on SLAKE
+organ boxes. The third contains the exact byte cost of the crop and the local distortion before and after it is
+inserted. Question and region embeddings are projected to 128 dimensions, multiplied elementwise, and passed to a
+two-layer perceptron (128 and 64 units, GELU, dropout 0.2), whose output is combined with a learned non-negative gate
+on the distortion reduction. The network has 257,578 parameters.
+
+Training labels come from the frozen VLM and use only the SLAKE train and dev splits: 417 images with 1,251 questions
+for fitting, and 97 images with 194 questions for early stopping. Two base layers and 48 crops per question give
+138,720 labels. Each label needs one forward pass with the reference answer and measures the effect of pasting one crop
+onto the base,
+\begin{align}
+\Delta^{\rm NLL}_{iq} &= L(a^\star\mid \hat I_{\rm b}) - L(a^\star\mid \hat I_{\rm b}\oplus R_{iq}),\\
+\Delta^{\rm acc}_{iq} &= \sigma\big(m(\hat I_{\rm b}\oplus R_{iq})\big) - \sigma\big(m(\hat I_{\rm b})\big),
+\end{align}
+where $\hat I_{\rm b}$ is the decoded base, $\hat I_{\rm b}\oplus R_{iq}$ is the base with crop $(i,q)$ pasted in, $L$
+is the length-normalized negative log-likelihood (NLL), and $m=\log p(t_1^\star)-\max_{v\neq t_1^\star}\log p(v)$ is the
+margin of the first reference token over its strongest competitor.
+
+The baseline and BRACE are trained on $\Delta^{\rm NLL}$, and BRACE-Acc replaces it with $\Delta^{\rm acc}$. Greedy decoding
+starts with the reference token exactly when $m>0$, so $\sigma(m)$ is a smooth stand-in for correctness. The accuracy-aware target should therefore reward crops that move an answer across the decision boundary, whereas the likelihood target also
+rewards added
+confidence in answers that are already correct.
+
+Training is identical for both targets. Three networks with different random initializations are trained with AdamW
+(learning rate $10^{-3}$, weight decay 0.01, 960 candidates per
+batch, at most 60 epochs). The loss is a Huber term ($\delta=1$, targets scaled by 10) plus a pairwise ranking term that
+ignores pairs closer than 0.01, and training stops early on the dev labels with a patience of 10. The sender uses the
+average utility of the three networks.
+
+\subsection{Compared Methods}
+All region senders solve~\eqref{eq:mckp} with the same solver and differ only in their utilities, container, and second
+stage. The QCAIN baseline is the original allocator, with the likelihood target and the standard container. BRACE adds the
+compact container and the base refinement, and BRACE w/o refinement adds the container alone. BRACE-Acc is BRACE with the
+accuracy-aware target. To show what learning contributes, an untrained question-aware heuristic, the product of BiomedCLIP
+region-question similarity and local distortion gain, replaces the learned utilities in the original allocator
+(question-aware heuristic) and in BRACE (BRACE-Heur).
+
+The region senders are compared with single-stream methods that solve the problem in Section~\ref{sec:single}. These are
+resize + JPEG in the standard container, which was the strongest baseline
+in~\cite{ta2026interim}, resize + compact JPEG, WebP, AVIF, JPEG~2000 (rate-matched by bisection), and the learned codec
+mbt2018 with a mean-scale hyperprior~\cite{minnen2018joint,begaint2020compressai}. Between the two groups lies the
+prompt-guided prefilter (PGP), which uses the question but sends one stream. It is implemented here with its published
+settings~\cite{azizian2026pgp}: 224-pixel tiles, about 24 tiles per image, a logit scale
+of 20, and Gaussian blur with $\sigma\in[0.2,3.0]$ on irrelevant tiles. BiomedCLIP scores relevance, and the filtered
+image is sent as resize + compact JPEG. Full-resolution JPEG, the uncompressed image, and the question without an image
+serve as reference points.

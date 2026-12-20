@@ -1,0 +1,128 @@
+\section{Experimental Setup}\label{sec:setup}
+
+\subsection{Datasets}
+Training and model selection use SLAKE~\cite{liu2021slake} with the image-grouped split of the
+baseline~\cite{ta2026interim}: 417 training, 97 dev, and 128 test images. The 1,229 questions of the SLAKE test set
+serve only as a replication, because the baseline was evaluated on the same images.
+
+The primary test set is VQA-RAD~\cite{lau2018vqarad}. After duplicate images are removed, it contains 314 unique images,
+and up to four questions per image are drawn at random. The result is 1,218
+questions, of which 626 are closed and 592 are open.
+
+The secondary test set covers more modalities. It is taken from the open-access part of
+OmniMedVQA~\cite{hu2024omnimedvqa} and contains 600
+multiple-choice questions on 600 images, 150 each from CT, MR, X-ray, and ultrasound, drawn from 15 source datasets.
+Questions that only ask for the modality were excluded. All external images are converted to grayscale and limited to
+1,024 pixels on the longer side. The three datasets are public, de-identified research releases, used under their
+published terms, and no patient data were collected for this study.
+
+\subsection{Receivers and Prompting}
+The primary receiver is MedGemma~1.5~4B-it~\cite{sellergren2026medgemma15} in 16-bit precision with greedy decoding and at
+most 16 new tokens. The prompt is ``\{question\} Answer with a single word or a short phrase only.'' For OmniMedVQA, the
+prompt lists the options and asks for a letter. Transfer to another receiver is tested by passing the VQA-RAD payloads
+of eight methods to Qwen3-VL-8B-Instruct~\cite{bai2025qwen3vl}, without retraining QCAIN.
+
+\subsection{Pre-Registered Protocol}
+Many comparisons are possible across methods, caps, and datasets, and some would look favorable by chance. The analysis
+plan was therefore fixed before any VLM evaluation of the new methods. The trained networks and all settings were fixed
+on the dev split, before any test set was evaluated. The primary method is defined
+as whichever of BRACE and BRACE-Acc has the higher accuracy on SLAKE dev, pooled over the caps. BRACE was selected, with 45.1\% against 44.6\%.
+
+Three contrasts on VQA-RAD, pooled over the six caps, are confirmatory. They compare BRACE with resize + compact JPEG (P1), with the reproduced QCAIN baseline (P2), and with BRACE-Heur (P3). P1 is the main test, because it asks whether region allocation beats a single stream in the same container. A
+contrast counts as supported if its difference is positive and Holm's procedure~\cite{holm1979} rejects it at a
+family-wise level of 0.05. All other comparisons are secondary. The analyses of byte shares, crop selection, and
+subgroups are not part of the plan and are descriptive.
+
+The evaluation departed from the plan once. The length field of the mbt2018 container was enlarged during the VQA-RAD
+evaluation, because some candidate streams in the rate search exceed 65,535\,B. These candidates lie far above every cap,
+so the change affects no payload and no result.
+
+\subsection{Statistics and Implementation}
+All contrasts are paired by question and cap. Confidence intervals (95\%) and two-sided $p$-values come from 2,000
+bootstrap resamples of the images, since several questions can share an image. Rate efficiency is summarized by a
+Bj{\o}ntegaard-style rate difference (BD-rate)~\cite{bjontegaard2001}, the mean log-rate gap at equal accuracy relative
+to resize + compact JPEG, with piecewise-linear interpolation between accuracy and mean payload size.
+
+The experiments ran on one or two NVIDIA A100~40\,GB GPUs. Computing the 138,720 teacher labels took about 2.5\,h on one
+GPU, and training took less than 3\,min per network. The VQA-RAD evaluation covers 104,748 receiver inputs.
+
+\subsection{Baseline Reproduction}\label{sec:repro}
+The comparison is only meaningful if the baseline behaves as published, and it does (Table~\ref{tab:repro}). The data
+split, the localizer, and the number of teacher labels match the reported values exactly. The dev rank correlations of the
+three QCAIN networks differ from the reported ones by at most 0.015, which is consistent with rounding in 16-bit
+arithmetic. On SLAKE test at $r\ge0.15$, the accuracies of the baseline, resize + JPEG, and the untrained heuristic are
+identical to the reported ones, and the full-image reference differs by 0.1 points.
+
+\begin{table}[t]
+\centering
+\caption{Reproduction of the QCAIN baseline. Reported values are from~\cite{ta2026interim}.}
+\label{tab:repro}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Quantity & Reported & Reproduced & Diff.\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Data and localizer}}\\
+\hspace{0.7em}Train / dev / test images & 417 / 97 / 128 & 417 / 97 / 128 & 0\\
+\hspace{0.7em}Localizer AUROC, dev & 0.984 & 0.984 & 0.000\\
+\hspace{0.7em}Localizer cell Dice, dev & 0.592 & 0.592 & 0.000\\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{Teacher labels}}\\
+\hspace{0.7em}Number of labels & 138,720 & 138,720 & 0\\
+\hspace{0.7em}$\Delta^{\rm NLL}>0$ (\%) & 50.8 & 50.8 & 0.0\\
+\hspace{0.7em}$|\Delta^{\rm NLL}|<0.01$ (\%) & 18.8 & 19.0 & $+0.2$\\
+\hspace{0.7em}Base minus full-image NLL & 0.25 & 0.26 & $+0.01$\\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{Rank correlation with the labels, dev (Spearman)}}\\
+\hspace{0.7em}QCAIN, network 1 & 0.233 & 0.231 & $-0.002$\\
+\hspace{0.7em}QCAIN, network 2 & 0.260 & 0.245 & $-0.015$\\
+\hspace{0.7em}QCAIN, network 3 & 0.249 & 0.245 & $-0.004$\\
+\hspace{0.7em}Question-aware heuristic & 0.083 & 0.083 & 0.000\\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\emph{Accuracy on SLAKE test (\%)}}\\
+\hspace{0.7em}QCAIN baseline$^\ddagger$ & 44.5 & 44.5 & 0.0\\
+\hspace{0.7em}Question-aware heuristic$^\ddagger$ & 43.0 & 43.0 & 0.0\\
+\hspace{0.7em}Resize + JPEG$^\ddagger$ & 45.0 & 45.0 & 0.0\\
+\hspace{0.7em}Full image & 45.9 & 45.8 & $-0.1$\\
+\bottomrule
+\multicolumn{4}{@{}l}{$^\ddagger$ Pooled over caps $r\ge0.15$. NLL in nats per token.}
+\end{tabular*}
+\end{table}
+\subsection{Solver Validation}\label{sec:validation}
+Each of the 29,232 allocations made by the four region senders on VQA-RAD was also solved with the exact dynamic program
+(Table~\ref{tab:valid}, Fig.~\ref{fig:solver}). HiGHS reported an optimal status every time, and its utility agrees with
+the dynamic program to within $1.4\times10^{-6}$. The two differ in only 401 cases, always by less than the tie-break
+penalty can explain. Half of the solves finish within 10.6\,ms and 99\% within 64\,ms. None of the \NROWSALL\ payloads
+evaluated on all datasets exceeds its cap, and encoding the audited payloads a second time gives the same sizes and the
+same PSNR. Differences in accuracy between the senders therefore cannot be attributed to the solver.
+
+\begin{table}[t]
+\centering
+\caption{Audit of the allocation (VQA-RAD, four region senders, six caps).}
+\label{tab:valid}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr}
+\toprule
+Check & Result\\
+\midrule
+MILP solves checked & 29,232\\
+HiGHS status \emph{optimal} & 29,232 (100\%)\\
+Max.\ gap to exact DP optimum & $1.4\times10^{-6}$ (tie-break)\\
+Solve time, median / p99 / max & 10.6 / 64 / 253 ms\\
+Allocations over budget & 0\\
+Payloads differing on re-encoding & 0\\
+PSNR difference on re-encoding & 0.0 dB\\
+Payloads over cap (all datasets) & 0 of \NROWSALL\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_solver.pdf}
+\caption{Solver and constraint checks. (a)~MILP solve time per allocation on VQA-RAD; boxes show quartiles and whiskers
+the 1st and 99th percentiles. (b)~Utility reached by the MILP against the exact dynamic program (DP); the line marks
+equality. (c)~Size of all feasible payloads on all datasets and receivers relative to the cap; the 1.2\% below 40\% are not drawn.}
+\label{fig:solver}
+\end{figure*}

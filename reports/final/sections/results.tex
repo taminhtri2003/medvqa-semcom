@@ -1,0 +1,184 @@
+\section{Results}\label{sec:results}
+\subsection{Accuracy Against the Byte Cap}
+Accuracy saturates quickly as the cap grows (Table~\ref{tab:main}, Fig.~\ref{fig:rate}a to c). On VQA-RAD, the resized
+codecs lie 5 to 7 points below the full image (39.2\%) at the smallest cap but within 1.6 points from $r=0.30$ onward.
+AVIF (36.9\%) and WebP (36.8\%) are the most accurate overall and need about 22\% fewer bytes than compact JPEG for equal
+accuracy.
+
+The region senders do not reach this level. BRACE reaches 35.9\% on VQA-RAD. This is the highest value among the region
+senders, level with BRACE-Acc, but below every resized codec in the table. On OmniMedVQA, BRACE reaches 55.5\%, against 58.5\% for WebP and 57.7\% for compact JPEG, and
+on the SLAKE test set it reaches 43.6\%, against 45.2\% and 44.4\%.
+
+\begin{table*}[t]
+\centering
+\caption{Accuracy (\%) with MedGemma 1.5, pooled over the six caps, and over the three lowest caps
+($r\le0.15$). Cap used: mean payload / cap. BD-rate: bytes needed at equal accuracy relative to resize + compact JPEG
+(negative = fewer bytes). Best value per column in bold. Shaded row ($^\star$): BRACE, the primary method.}
+\label{tab:main}
+\footnotesize
+\input{tables/main.tex}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rate.pdf}
+\caption{(a to c)~Accuracy against the byte cap on the two external test sets and the SLAKE replication. Vertical axes
+start above zero; the accuracy without any image is printed in each panel. (d to f)~Paired difference between BRACE and two comparators at each cap, with 95\% image-clustered bootstrap intervals.}
+\label{fig:rate}
+\end{figure*}
+
+The deficit is concentrated at small caps (Fig.~\ref{fig:rate}d to f). Relative to compact JPEG, BRACE loses
+2.4 points on VQA-RAD at $r=0.10$ and 6.7 points on OmniMedVQA at $r=0.15$, and both intervals exclude zero. From $r=0.20$
+upward, every interval on every dataset includes zero. Region allocation is thus weakest where bytes are scarcest, which
+is the regime it was designed for.
+
+\subsection{Pre-Registered Contrasts}
+The main hypothesis is not supported, whereas the improvement over the baseline is (Table~\ref{tab:contrasts},
+Fig.~\ref{fig:contrasts}). On VQA-RAD, BRACE differs from compact JPEG by $-0.5$ points ($[-1.2,+0.3]$,
+$p=0.216$; P1). It exceeds the baseline by 1.2 points ($[+0.6,+1.8]$, $p<0.001$; P2), the only contrast that passes Holm's
+procedure. The gain over BRACE-Heur is 0.7 points ($p=0.038$; P3) and does not survive the
+correction, so the benefit of learned utilities over a simple similarity score remains unproven on the primary test set.
+
+\begin{table*}[t]
+\centering
+\caption{Paired differences (accuracy points, first method minus second), pooled over
+the six caps.
+95\% CI and two-sided $p$ from 2,000 image-level bootstrap resamples. $^\dagger$ rejected by Holm's procedure over
+P1--P3 (family-wise $\alpha=0.05$).}
+\label{tab:contrasts}
+\footnotesize
+\input{tables/contrasts.tex}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_contrasts.pdf}
+\caption{Paired accuracy differences pooled over the six caps, with 95\% bootstrap intervals, on (a)~VQA-RAD,
+(b)~OmniMedVQA, and (c)~the SLAKE test set. Positive values favor BRACE in the first two groups and the added component in the third. Color marks the direction of intervals that exclude zero, before correction for multiple tests.
+Shading: pre-registered comparisons, confirmatory on VQA-RAD only. $\dagger$: rejected by Holm's
+procedure.}
+\label{fig:contrasts}
+\end{figure*}
+
+The secondary comparisons agree. On VQA-RAD, the intervals against AVIF ($-1.0$), WebP ($-0.9$), and PGP ($-0.7$) lie below
+zero, while those against JPEG~2000, mbt2018, and standard JPEG include it. Differences are larger on OmniMedVQA, where the
+gain over the baseline rises to $+4.0$ ($[+2.6,+5.4]$) and the deficit against compact JPEG becomes clear ($-2.2$,
+$[-3.8,-0.7]$). \SLAKECONTRASTS
+
+\subsection{Contribution of Each Component}
+The gain over the baseline comes from the container and the second stage. The compact container adds 0.7 points on VQA-RAD ($[+0.2,+1.1]$) and 2.7
+points on OmniMedVQA without changing a decoded pixel. One part of this gain comes from images for which the standard
+container has no valid payload: with standard headers, no base layer fits in 0.9\% of the VQA-RAD cases and 14\% of the
+OmniMedVQA cases. The other part comes from header bytes that are converted into crops (Fig.~\ref{fig:bytes}a). At
+$r=0.10$, headers and tables fall from 21\% to 3\% of the cap, while the share of the crops grows from 36\% to 55\%.
+
+The base refinement adds another 0.6 points on VQA-RAD ($[+0.2,+1.0]$) and 1.3 points on OmniMedVQA. It raises the mean
+share of the cap that is used from 86\% to 98\%, and the recovered bytes go to the base layer. The accuracy-aware target
+has no measurable effect. BRACE-Acc differs from BRACE by $-0.0$ points on VQA-RAD ($[-0.6,+0.5]$) and by $-0.5$ points
+on OmniMedVQA.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_bytes.pdf}
+\caption{From bytes to fidelity to accuracy on VQA-RAD. (a)~Mean share of the cap spent on each part of the payload.
+Headers and tables include the container, crop records, JPEG headers, and transmitted Huffman tables. (b)~Mean PSNR
+against the cap. (c)~Mean accuracy against mean PSNR, one marker per cap.}
+\label{fig:bytes}
+\end{figure*}
+
+\subsection{Accuracy and Image Fidelity}
+Crops cost global fidelity. Averaged over the caps, BRACE reaches a PSNR of 27.6\,dB on VQA-RAD, compared with
+29.9\,dB for compact JPEG and 33.3\,dB for AVIF (Fig.~\ref{fig:bytes}b). Most of the image is rendered from a base layer
+that was reduced by a factor of four or eight, and a few sharp cells do not make up for it.
+
+At equal fidelity, the order reverses (Fig.~\ref{fig:bytes}c). In the range of PSNR that both methods cover, BRACE is 1.2 to 1.9 points more accurate than compact JPEG at the same mean PSNR, and 2.1 to 3.8 points more accurate than
+AVIF. Detail placed according to the question therefore carries information that PSNR does not measure. Because this
+comparison sets different caps against each other, it shows the direction of the effect and not its exact size.
+
+\subsection{Crop Selection}
+The selected crops depend on the question (Fig.~\ref{fig:allocation}c). At $r=0.10$, two questions on the same image share
+29\% of their selected cells on average (Jaccard index), compared with 11\% for questions on different images. Most of the
+selection thus changes with the question, although the image also has an influence.
+
+The selection does not always favor informative regions. At $r=0.10$, the cells in the top row of the image are sent for 25
+to 28\% of the questions, compared with 15 to 20\% for the four central cells (Fig.~\ref{fig:allocation}a). The allocator
+also prefers breadth over depth, and 89\% of all crops use the lowest level (Fig.~\ref{fig:allocation}b).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_allocation.pdf}
+\caption{Crop selection by BRACE on VQA-RAD. (a)~Percentage of questions for which each cell of the
+$4{\times}4$ grid is sent as a crop. (b)~Mean number of crops per question and level. (c)~Mean Jaccard overlap between
+the cells selected for two questions, on the same image (95\% bootstrap interval) and on different images; pairs without
+any crop are excluded.}
+\label{fig:allocation}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_examples.pdf}
+\caption{Images received by the VLM for two questions at $r=0.10$; yellow boxes mark the crops. Each is the first
+VQA-RAD question, in order of identifier, on which BRACE and compact JPEG disagree although both give a
+one-word answer and the full image is answered correctly: (a)~BRACE is right and compact JPEG is wrong,
+(b)~the reverse. Over all 1,218 questions at this cap, the first outcome occurs 32 times and the second 61 times. Full-sentence
+answers are scored as wrong.}
+\label{fig:examples}
+\end{figure*}
+
+Fig.~\ref{fig:examples} shows one success and one failure. In the first example, the upper lung fields are sent sharply,
+and the answer is correct although the PSNR is 3\,dB lower than that of compact JPEG. In the second, one of the three crops
+covers a nearly black corner, another sharpens a dark area just below the diaphragm, and the answer changes from the
+correct ``no'' to ``yes''.
+
+\subsection{Modality and Question Type}
+On OmniMedVQA, the deficit comes mainly from one modality (Fig.~\ref{fig:subgroups}a). On MR images, BRACE is
+6.0 points below compact JPEG ($[-9.3,-2.8]$), while on CT, X-ray, and ultrasound the intervals include zero. The gain over
+the baseline is concentrated as well, with 9.6 points on ultrasound ($[+6.2,+12.9]$) and 5.7 points on MR
+($[+2.8,+8.7]$). Compression itself costs most on ultrasound, where every method in the figure stays at least 18 points
+below the full image.
+
+On VQA-RAD, closed and open questions behave alike (Fig.~\ref{fig:subgroups}b), with differences from compact JPEG of
+$-0.7$ and $-0.2$ points. Open questions are answered correctly in only 12\% of cases, partly because exact matching
+rejects differently worded answers.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_subgroups.pdf}
+\caption{Accuracy pooled over the six caps, (a)~by modality on OmniMedVQA (150 questions each) and (b)~by question type
+on VQA-RAD. Lines: 95\% image-clustered bootstrap intervals.}
+\label{fig:subgroups}
+\end{figure}
+
+\subsection{Transfer to a Second Receiver}
+\QWENTEXT
+
+\begin{table}[t]
+\centering
+\caption{Receiver transfer: Qwen3-VL-8B on the VQA-RAD payloads (accuracy, \%). QCAIN is not retrained. Shaded row
+($^\star$): BRACE.}
+\label{tab:qwen}
+\footnotesize
+\input{tables/qwen.tex}
+\end{table}
+
+\subsection{Packet Erasures}\label{sec:erasure}
+When the assumption of an error-free link is relaxed, region payloads degrade more slowly than an unprotected single stream
+(Fig.~\ref{fig:erasure}a). The payload is split into packets of at most 1,200\,B that are erased independently with
+probability $p$. A single stream is lost with any of its packets, so the accuracy of compact JPEG falls from 36.8\% to
+25.9\% at $p=0.2$, averaged over caps 0.10 to 0.30. BRACE falls from 36.2\% to 28.6\%, because 78\% of its
+crops still arrive and a lost crop leaves the base intact.
+
+A larger cap can even hurt on such a link (Fig.~\ref{fig:erasure}b). At $p=0.2$, the accuracy of compact JPEG drops from
+28.8\% at $r=0.05$ to 22.4\% at $r=0.45$, since a longer stream spans more packets. The region payload has the same weakness
+in its base layer, which the refinement enlarges to about three packets on average, and container and base are lost in 44\% of the
+cases at $p=0.2$. Plain repetition is more robust than either layout: two copies of an AVIF stream at half the cap keep
+31.9\% at $p=0.2$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_erasure.pdf}
+\caption{Expected accuracy on VQA-RAD under independent packet erasures. (a)~Against the loss probability, averaged over
+$r\in\{0.10,0.20,0.30\}$, the caps whose half is also a cap. (b)~Against the cap at $p=0.2$. Values for single streams are
+exact expectations; those for the region payload use one random loss pattern per question, cap, and $p$.}
+\label{fig:erasure}
+\end{figure}

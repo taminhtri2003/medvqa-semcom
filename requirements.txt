@@ -1,0 +1,21 @@
+accelerate==1.15.0
+huggingface_hub==2.4.0
+matplotlib==3.11.2
+numpy==2.4.6
+open_clip_torch==4.2.1
+pandas==3.1.1
+pillow==13.0.0
+pyarrow==26.0.1
+pytest==9.2.0
+PyYAML==6.0.3
+safetensors==0.8.0
+scikit-image==0.26.0
+scikit-learn==1.9.1
+scipy==1.17.1
+timm==1.0.31
+tokenizers==0.23.3
+torch==2.6.0+cu124
+torchvision==0.21.0+cu124
+transformers==5.22.2
+compressai==1.2.8  # mbt2018 baseline; it downgrades numpy/pandas, so reinstall numpy==2.4.6 pandas==3.1.1 afterwards
+tabulate==0.10.0

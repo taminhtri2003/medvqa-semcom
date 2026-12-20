@@ -1,0 +1,18 @@
+\begin{abstract}
+Remote vision-language models (VLMs) can answer questions about medical images, but a slow or metered uplink may limit
+every image to a fixed number of bytes. Spending those bytes on the regions that matter for the question is an intuitive
+strategy, yet an earlier learned allocator trailed an image that was simply resized and stored as JPEG, and it is unclear
+whether its payload format or the strategy itself was at fault. This study separates the two with BRACE (Base-Refined Allocation of Crops under an Exact cap). BRACE sends a coarse base
+layer, selects crops by solving a multiple-choice knapsack problem exactly, packs them in a compact container without
+redundant headers, and returns unused bytes to the base layer in a second optimization stage. In a pre-registered
+comparison with MedGemma~1.5~4B at six byte caps, BRACE gains 1.2 points over
+the original allocator on VQA-RAD (95\% CI $[+0.6,+1.8]$; 1,218 questions) and 4.0 points on OmniMedVQA (600 questions).
+The container and the second stage both contribute, whereas an accuracy-aware training target adds nothing. BRACE still does not outperform resized JPEG in the same container ($-0.5$ points, $[-1.2,+0.3]$), and AVIF and WebP are about one point more
+accurate. Question-selected crops raise accuracy at a given image fidelity, but they cost 2 to 6\,dB of fidelity at a
+given size, and for this receiver the cost outweighs the benefit.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Goal-oriented communication, medical visual question answering, multiple-choice knapsack, region-of-interest coding,
+vision-language models.
+\end{IEEEkeywords}

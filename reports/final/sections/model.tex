@@ -1,0 +1,88 @@
+\section{System Model and Problem Formulation}\label{sec:model}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.985\textwidth]{figures/fig_system.pdf}
+\caption{BRACE on a VQA-RAD chest radiograph at cap $r=0.10$. The top row follows the image from the sender to the
+receiver. The middle row details the utility predictor, the allocation, and the frozen VLM, and the light red panel marks
+the two components added in this study. The bar shows the payload to scale: container (dark), base layer (blue), and the
+five selected crops (red), against the cap (dashed line). The example was chosen because its crops cover anatomy and is
+not representative; two examples chosen by a fixed rule appear in Fig.~\ref{fig:examples}.}
+\label{fig:system}
+\end{figure*}
+
+The sender faces a discrete resource allocation problem. It has a fixed number of bytes, a set of indivisible crops, and
+a receiver that it cannot query.
+
+\subsection{Link, Receiver, and Assumptions}
+A client holds an 8-bit grayscale image $I$ of size $H\times W$ and a question $Q$ (Fig.~\ref{fig:system}). It sends a
+single byte string $x$ with $|x|\le B$ to a server, which decodes $\hat I=D(x)$ and runs a frozen VLM $f$ with greedy
+decoding to obtain the answer $\hat a=f(\hat I,Q)$. The answer is scored against the reference $a^\star$ by normalized
+exact match, or by the option letter for multiple-choice questions.
+
+The cap $B$ is tied to the image, because images differ in size and content. It is a fraction $r$ of the size of the
+full-resolution JPEG at quality 50, $B=\lfloor r\,|\mathrm{JPEG}_{50}(I)|\rfloor$, with
+$r\in\mathcal R=\{0.05,0.10,0.15,0.20,0.30,0.45\}$. When a method cannot produce a valid payload within $B$, the server
+answers from the question alone, and that answer is scored.
+
+Five assumptions underlie the formulation. The link delivers $x$ without errors, a condition that is relaxed in
+Section~\ref{sec:erasure}. The question travels as text for every method and does not count toward $B$. Sender and
+receiver share the codec, the region grid, and the quantization tables. The receiver is frozen and cannot be queried by
+the sender, which also never sees $a^\star$. Finally, crops are coded as independent bitstreams, so their sizes are
+known exactly and add up without any rate model.
+
+\subsection{Payload Structure and Decision Variables}
+Every payload contains a base layer, which guarantees that the receiver sees the whole image. The base is $I$
+reduced by a factor $s\in\{8,4\}$ and coded as JPEG at quality 40. As in the baseline~\cite{ta2026interim}, the sender
+takes the base with the higher peak signal-to-noise ratio (PSNR) among those whose fixed cost does not exceed $\alpha
+B$, with $\alpha=0.6$.
+
+The remaining bytes are available for detail. The image is divided into a $4{\times}4$ grid of regions $R_1,\dots,R_N$,
+$N=16$. Each region may carry one
+enhancement crop at a level $q\in\mathcal Q=\{\text{low},\text{medium},\text{high}\}$. A low crop is reduced by a factor
+of two and coded at quality 50, a medium crop keeps full resolution at quality 50, and a high crop keeps full
+resolution at quality 85. The binary variable $x_{iq}$ states whether region $i$ is sent at level $q$.
+
+All costs are exact byte counts. The cost $c_{iq}\in\mathbb N$ is the length of the crop bitstream plus a short record
+that holds the region, level, and length (6\,B in the baseline container and 4\,B in the compact one). The fixed cost
+$F$ is the base bitstream plus $F_0$ bytes of container header and checksum, where $F_0$ is 20\,B in the baseline
+container and 19\,B in the compact one.
+
+\subsection{Optimization Objective and Constraints}
+Ideally, the sender would maximize the probability of a correct answer, $\Pr[f(D(x),Q)=a^\star]$. It cannot evaluate
+this quantity, however, and the quantity does not separate over regions. The objective is therefore replaced by a sum of
+predicted utilities
+$\hat u_{iq}=g_\theta(I,Q,i,q)$, each of which estimates how much crop $(i,q)$ raises the receiver's evidence for the
+reference answer (Section~\ref{sec:learning}). The sender solves
+\begin{subequations}\label{eq:mckp}
+\begin{align}
+\max_{x}\quad & \textstyle\sum_{i=1}^{N}\sum_{q\in\mathcal Q}\hat u_{iq}\,x_{iq} \label{eq:obj}\\
+\text{s.t.}\quad & F+\textstyle\sum_{i,q}c_{iq}\,x_{iq}\le B, \label{eq:budget}\\
+& \textstyle\sum_{q\in\mathcal Q}x_{iq}\le 1,\qquad i=1,\dots,N, \label{eq:onehot}\\
+& x_{iq}\in\{0,1\}. \label{eq:int}
+\end{align}
+\end{subequations}
+Constraint~\eqref{eq:budget} is the byte cap, \eqref{eq:onehot} allows at most one level per region, and
+\eqref{eq:int} makes the problem an MCKP~\cite{kellerer2004mckp} with 48 binary variables. The MCKP is NP-hard in
+general. Because the costs here are integers, an exact dynamic program solves this instance in $O(N|\mathcal Q|B)$ time,
+which provides an independent check of optimality (Section~\ref{sec:validation}).
+
+\subsection{Second-Stage Base Refinement}
+A solution of~\eqref{eq:mckp} often leaves bytes unspent, either because no remaining crop has positive predicted
+utility or because none fits. On SLAKE, the QCAIN baseline leaves about 19\% of $B$ unused. The second stage keeps the
+selected crops $x^\star$ fixed and re-encodes the base layer with the bytes that remain,
+\begin{equation}\label{eq:fill}
+\begin{aligned}
+\max_{(s',\kappa')\in\mathcal S}\ & \mathrm{PSNR}\big(I,\,\mathrm{up}(J_{s',\kappa'})\big)\\
+\text{s.t.}\ & |J_{s',\kappa'}|\le B-F_0-\textstyle\sum_{i,q}c_{iq}x^\star_{iq},
+\end{aligned}
+\end{equation}
+where $J_{s',\kappa'}$ is the base at reduction factor $s'\le s$ and JPEG quality $\kappa'$, and $\mathcal S$ is a grid
+of 84 points with $s'\in\{8,6,4,3,2,1.5,1\}$ and $\kappa'\in\{40,45,\dots,95\}$. The refined base is used only if its
+PSNR is higher. The selected crops and the objective value of~\eqref{eq:mckp} are therefore unchanged, and the
+payload still respects $B$.
+
+\subsection{Single-Stream Baseline Formulation}\label{sec:single}
+For a fair comparison, every single-stream codec faces the same cap with one coded image instead of crops. It chooses a
+reduction factor
+$s\in\{1,1.5,2,3,4,6,8\}$ and a codec quality $\kappa$ that maximize the PSNR at the sender subject to
+$F_0+|\mathrm{enc}_{s,\kappa}(I)|\le B$. The same rule is applied to all codecs, so none of them is tuned on task accuracy. 

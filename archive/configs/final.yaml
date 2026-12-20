@@ -1,0 +1,26 @@
+# Matched-budget evaluation configuration (frozen before the test split is run; see protocol_preregistered.yaml)
+seed: 0
+budget_ratios: [0.15, 0.20, 0.30, 0.45]   # budget = ratio x bytes(global JPEG q=50 of this image, native res)
+alpha: 0.6                                # base rule: best-PSNR base with cost <= alpha*budget, else cheapest that fits
+max_q_per_image: {dev: 4, test: null}     # dev check capped; test uses all English visual QA
+vlm_batch: 16
+learned:
+  seeds: [0, 1, 2]                        # deployed predictor = mean of the 3 seed checkpoints
+methods:
+  - global_jpeg
+  - resize_jpeg
+  - roi_fidelity
+  - random_roi_s0
+  - random_roi_s1
+  - random_roi_s2
+  - heuristic_question
+  - heuristic_anatomy
+  - heuristic_anatomy_greedy
+  - learned_question
+  - learned_anatomy
+  - learned_anatomy_greedy
+  - learned_anatomy_shuffledq
+  - oracle_anatomy
+question_bytes_convention: >-
+  The question text is sent with the inference request identically for every method and is NOT part of the
+  image payload; payload bytes count only the image container (header, base, patches, CRC).

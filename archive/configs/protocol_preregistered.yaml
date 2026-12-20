@@ -1,0 +1,57 @@
+# Pre-registered evaluation protocol. Written 2026-11-08 00:50 ICT, BEFORE any dev/test downstream VQA
+# evaluation of learned or heuristic ROI policies. `frozen_config_hash` is filled by scripts/freeze_protocol.py
+# after the dev check; run_experiment.py refuses the test split unless the hash of configs/final.yaml matches.
+data:
+  split: "seeded image-grouped re-split (seed 20261107), stratified by modality x location; 417/97/128 images"
+  eval_population: "English, base_type == vqa (visually grounded), all QA of each split"
+  dev_cap_q_per_image: 4      # dev check only, to save VLM calls
+  test_cap_q_per_image: null  # all 1229 English visual test QA
+vlm:
+  model: google/medgemma-1.5-4b-it
+  revision: 91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b
+  dtype: bfloat16
+  prompt: "{question}\nAnswer with a single word or a short phrase only."
+  decoding: {do_sample: false, max_new_tokens: 16}
+  frozen: true
+codec:
+  container: "MQ v1: 16-B header + base JPEG + 6-B record per patch + 4-B CRC32"
+  grid: [4, 4]
+  bases: [[8, 40], [4, 40]]
+  actions: {low: [2, 50], medium: [1, 50], high: [1, 85]}
+  base_rule_alpha: 0.6
+budgets:
+  unit: "bytes of the image's own global JPEG at q=50, native resolution (client-side, label-free)"
+  ratios: [0.15, 0.20, 0.30, 0.45]
+  infeasible_policy: "if a method cannot fit any image into the budget, the client sends text only; counted with that answer"
+metrics:
+  primary: "normalized exact-match accuracy (metrics.is_correct), pooled over the 4 budget ratios"
+  secondary: [per-budget accuracy, CLOSED/OPEN accuracy, per-modality, per-content-type, feasibility, bytes, PSNR, sender latency]
+  statistics: "paired difference, 95% percentile CI from 2000 bootstrap resamples of IMAGE IDs (clustered), seed 0"
+primary_contrasts:   # method A minus method B
+  - [learned_anatomy, heuristic_question]     # H1: learned vs untrained question-aware MILP
+  - [learned_anatomy, resize_jpeg]            # H1: vs strongest conventional codec (expected)
+  - [learned_anatomy, global_jpeg]
+secondary_contrasts:
+  - [learned_anatomy, learned_question]       # H2: deployable anatomy features
+  - [heuristic_anatomy, heuristic_question]   # H2 (untrained)
+  - [learned_anatomy, learned_anatomy_greedy] # MILP vs greedy
+  - [learned_anatomy, learned_anatomy_shuffledq]  # question-conditioning control
+  - [learned_anatomy, roi_fidelity]           # task-aware vs fidelity-only ROI
+  - [oracle_anatomy, heuristic_anatomy]       # analysis only (oracle uses gold test boxes)
+success_criteria:
+  dev_go: "pooled dev accuracy of learned_anatomy >= heuristic_question (point estimate); reported either way, test is run regardless"
+  test_success_H1: "95% CI lower bound of (learned_anatomy - heuristic_question) > 0 on test"
+  null_result_policy: "null or negative results are reported as such; no re-tuning after test"
+no_tuning_on_test: true
+learned_model:
+  deployed: "mean prediction of 3 seed checkpoints (seeds 0,1,2) of each QCAIN variant"
+  model_selection: "early stopping on dev-image teacher labels, criterion mean per-group Spearman"
+frozen_config_hash: 11aef798620e2ee9
+frozen_at: '2026-11-08T05:54:02+0700'
+frozen_checkpoints:
+  qcain_anatomy_seed0.pt: 4f09115fa5bcafcdff1061547be2bec6e0d55b2b48c00f391f7d3ebd5da91981
+  qcain_anatomy_seed1.pt: 3749202a58ed526775940d79ecc7c4cdb00a4d52f56a61c762d14a8638a76158
+  qcain_anatomy_seed2.pt: d718e3e1ec62f558f518b08190623d9a0db0fa847b11d614ea83996b5fcbf731
+  qcain_question_seed0.pt: a5b4262c692df4392ed059b943c0ee84a555a863e59ab28993a047c96339a7f7
+  qcain_question_seed1.pt: 5c527e4b535c8f5257adf50d5d37c467d36dec2f8956d6d137e7ba87f79bf0fe
+  qcain_question_seed2.pt: ee9fd968469bf39349b4a82b53df7da448e1bf5545907f935fdcbdedd36a88a2

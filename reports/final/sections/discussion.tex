@@ -1,0 +1,59 @@
+\section{Discussion}\label{sec:limits}
+\subsection{Why a Single Stream Is Hard to Beat}
+The results favor the second of the two explanations posed in the introduction. Removable overhead accounts for part of the
+deficit of the original allocator, since recovering headers and unspent bytes brings 1.2 points on VQA-RAD and 4.0 points
+on OmniMedVQA. The difference that remains cannot be blamed on the solver or on unused bytes, because the allocations are
+exact and the cap is almost fully used. For MedGemma~1.5, region allocation in this form is a poor use of a small budget.
+
+One reason is structural. A base layer plus independent crops pays twice for the selected regions, cannot exploit
+redundancy between them, and inherits the efficiency of baseline JPEG. AVIF and WebP need about 22\% fewer bytes than
+compact JPEG for the same accuracy. A region sender built on JPEG has to recover at least that much through better
+placement, and the advantage at equal PSNR (Fig.~\ref{fig:bytes}c) is too small for this. Each decibel is worth more in the
+region payload, but the payload contains too few of them.
+
+The receiver also needs less detail than the premise of region allocation assumes. With WebP, accuracy on VQA-RAD is within
+5.4 points of the full image at $r=0.05$, and the best codecs come within one point at $r=0.30$. Many questions can
+evidently be answered from a blurred but complete image.
+
+Where detail does matter, the predicted utilities are a weak guide. Their rank correlation with the teacher labels is about
+0.24 on dev, and the sum in~\eqref{eq:obj} ignores interactions between crops. The preference for the top row points in the
+same direction: flat background is cheap to encode, so a cheap cell with a small predicted utility can displace an
+informative one. The failure in Fig.~\ref{fig:examples}b suggests a further risk, namely that a single sharp patch in a
+blurred image draws the receiver toward a wrong reading, although one example cannot establish this. The accuracy-aware target did not help. A likely cause is that the margin of a single token saturates, which leaves most crops with a label
+near zero and a weaker training signal than the likelihood of the whole answer.
+
+\subsection{Implications for Region-Based Senders}
+For a fixed receiver of this kind, a small byte budget is better spent on an efficient codec for the whole image than on
+selected regions. The analysis also indicates what a competitive region sender would need. Its base layer and crops should
+use a codec of the AVIF class, the quality of the base should be optimized jointly with the crops instead of afterwards,
+and the utility model should be trained on sets of crops instead of single ones. Lossy links add a further requirement. The
+base layer has to be protected more strongly than the crops~\cite{albanese1996pet,mohr2000ulp}, because its loss removes
+the whole image. None of these changes has been tested here.
+
+\subsection{Limitations}
+The absolute accuracies may be optimistic, because the training mixture of MedGemma includes SLAKE and VQA-RAD
+examples~\cite{sellergren2025medgemma}, although every paired comparison shares this exposure. Exact matching is also
+strict. On closed VQA-RAD questions, the receiver returns more than four words in 16\% of the cases with the full image and
+in 23\% with BRACE at $r=0.05$, and such answers almost always count as wrong. Part of the measured loss at
+small caps is therefore a loss of answer format.
+
+The scope of the evaluation is limited to one prompt per question type, greedy decoding, and grayscale input, which changes
+7 of the 600 OmniMedVQA images noticeably. Other prompts could change the ranking. The SLAKE test set was also used to
+evaluate the original allocator and provides only a replication, and the second receiver was tested on one dataset. The
+erasure results assume independent losses without retransmission and use a single loss pattern per condition for the region
+payload, so they are descriptive.
+
+Finally, rate is measured in bytes and not in time. The rate search takes 5.4\,s per image and cap for JPEG~2000 and
+2.4\,s for AVIF in the present implementation. The region sender encodes its candidate crops once per image in about 0.2\,s
+and then needs about 30\,ms per question and cap, including the MILP but not the feature extraction. On a device with
+little computing power, this difference could matter more than one point of accuracy.
+
+\section{Conclusion}\label{sec:conclusion}
+This study examined whether a sender with a strict byte budget should favor the regions of a medical image that matter for
+the question. With headers and unspent bytes recovered, BRACE improves on the original allocator by 1.2 points on VQA-RAD and 4.0 points on OmniMedVQA. It does not outperform a resized image in the same
+container, and AVIF and WebP remain at least as accurate on both datasets.
+
+The analysis separates two effects. Question-relevant detail is worth more per decibel, whereas
+global fidelity is cheaper per byte, and for the receiver studied here the second effect dominates. Region allocation can
+become competitive only if its coding efficiency approaches that of a single modern stream. Coding the base layer and the
+crops jointly with such a codec is the most direct next step.

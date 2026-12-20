@@ -1,0 +1,73 @@
+\section{Introduction}\label{sec:intro}
+Vision-language models (VLMs) that read medical images are usually too large for the device that holds the image, so the
+image has to travel to a server. On a slow or metered uplink, each transmission may come with a strict byte cap. The
+server, however, does not need a faithful copy. It needs enough of the image to answer one question that is known in
+advance. This shift from reconstruction quality to task success is the premise of goal-oriented
+communication~\cite{gunduz2023beyond,strinati2021beyond}.
+
+The premise suggests an allocation problem. If a question concerns the heart, bytes spent on the shoulder seem wasted,
+and a sender could encode the relevant region sharply and the rest coarsely. Ranking question-relevant boxes has been
+shown to help natural-image question answering over a wireless link~\cite{liu2025goal}. For medical images, a small
+question-conditioned network, QCAIN, was trained to predict how much each region would help the receiver, and regions were
+selected by solving a multiple-choice knapsack problem (MCKP) under the exact cap~\cite{ta2026interim}. This allocator
+outperformed an untrained heuristic, yet it remained behind an image that was simply resized and stored as JPEG.
+
+Two explanations are possible, and they lead to opposite conclusions. The allocator may have been held back by removable
+overhead, such as repeated JPEG headers and unspent bytes, in which case better engineering would reveal its advantage.
+Alternatively, region allocation itself may be the wrong use of a small budget for this kind of receiver. The objective
+of this study is to distinguish between them, by determining whether learned, question-conditioned region allocation gives
+a frozen medical VLM higher accuracy than strong single-stream codecs under identical exact byte caps once the overhead
+has been removed.
+
+The study makes three contributions. First, it introduces BRACE (Base-Refined Allocation of Crops under an Exact cap),
+which extends the allocator where bytes were lost. A compact container removes JPEG headers that the receiver can rebuild,
+and a second optimization stage returns unspent bytes to the base layer. A variant, BRACE-Acc, also replaces the likelihood
+target of QCAIN with an accuracy-aware one. Second, BRACE is evaluated under a pre-registered protocol on two external datasets, against five codec families and a
+recent prompt-guided prefilter~\cite{azizian2026pgp}, with a second receiver and a packet-erasure channel as further
+tests. Third, accuracy is related to byte use, image fidelity, and crop selection, which shows where the region payload
+gains and where it loses. The original allocator, its training labels, and its accuracies on SLAKE are reproduced
+from~\cite{ta2026interim} and serve only as the baseline (Section~\ref{sec:repro}).
+
+The evidence favors the second explanation. Removing the overhead improves the allocator on both external datasets, but BRACE still does not outperform strong single-stream codecs. Each decibel of fidelity is worth more when
+it is
+placed according to the question, yet the region payload delivers too few of them.
+
+\section{Related Work}\label{sec:related}
+Goal-oriented systems differ mainly in how much of the link they are allowed to change. End-to-end learned
+transceivers~\cite{bourtsoulatze2019deepjscc,xie2021deepsc,shao2022ib}, including multi-user systems for visual question
+answering (VQA)~\cite{xie2022taskoriented}, optimize the task directly, but they require joint training or control over
+the receiver. Large models
+have also been placed at either end of the link~\cite{jiang2024lam}. Keeping the receiver fixed is more practical when
+the model is operated by a third party, and the transmission of question-relevant boxes~\cite{liu2025goal} follows this
+route. The sender studied here works under the same constraint, with the addition of an exact byte cap.
+
+Coding for machines pursues the same goal from the compression side, by adapting the codec to a neural
+receiver~\cite{duan2020vcm,le2021icm,choi2022scalable}. For multimodal language models, compressed latents have been
+adapted to the downstream model~\cite{kao2025bridging}, and learned codecs have been guided by CLIP
+priors~\cite{liu2026cotam}. A recent benchmark found low-rate VLM accuracy to depend strongly on the choice of
+codec~\cite{zhang2026benchmark}, which is why several codec families are compared here. The closest method is a
+prompt-guided prefilter that blurs irrelevant tiles before a standard codec and saves 25 to 50\% of the rate on natural
+images~\cite{azizian2026pgp}. It leaves the codec unchanged and scores relevance by image-text similarity, whereas the
+allocator studied here codes regions separately and learns their value from the receiver's own likelihoods.
+
+Both approaches inherit the limits of the underlying codec, and conventional codecs offer little control over where
+bytes go. Baseline JPEG~\cite{wallace1992jpeg} uses a single
+quantization table for the whole image, while JPEG~2000~\cite{skodras2001jpeg2000} supports region-of-interest
+scaling~\cite{christopoulos2000roi}. AVIF~\cite{han2021av1}, WebP~\cite{webp}, and learned hyperprior
+models~\cite{balle2018hyperprior,minnen2018joint,cheng2020learned,begaint2020compressai} are more efficient at low
+rates. Independent crops, by contrast, give free control over placement but lose the statistical redundancy between
+regions. A region sender can compete only if the first effect outweighs the second.
+
+For medical images, the tolerable loss depends on the task. Radiology accepts bounded lossy
+compression~\cite{koff2006overview}, although input resolution affects diagnostic accuracy~\cite{lakhani2020resolution}.
+Question answering is commonly measured on VQA-RAD~\cite{lau2018vqarad}, SLAKE~\cite{liu2021slake}, and
+OmniMedVQA~\cite{hu2024omnimedvqa}, within a wider field surveyed in~\cite{lin2023medvqa}. These benchmarks normally
+assume that the model receives the
+original image, so they do not show how accuracy changes under a byte cap.
+
+Choosing regions under such a cap is an optimization problem. It takes the form of an MCKP~\cite{kellerer2004mckp} whose
+utilities are predicted first and optimized afterwards, in contrast to decision-focused
+training~\cite{elmachtoub2022spo,mandi2024dfl}. The resulting layered payload also invites unequal error protection when
+packets can be lost~\cite{albanese1996pet,mohr2000ulp}. The works reviewed here do not place a learned region sender and
+strong single-stream codecs under the same exact cap in front of the same frozen medical receiver, which is the
+comparison made in this study.

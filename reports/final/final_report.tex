@@ -1,0 +1,42 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{amsmath,booktabs,graphicx,xcolor,enumitem,multirow}
+\usepackage{tabularx,colortbl}
+\definecolor{primrow}{HTML}{F2F3F5}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{pdfpages}
+\setlist{topsep=2pt,itemsep=1pt,parsep=0pt}
+\setcounter{dbltopnumber}{3}\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
+\renewcommand{\dbltopfraction}{0.92}\renewcommand{\topfraction}{0.92}\renewcommand{\textfraction}{0.06}
+\renewcommand{\dblfloatpagefraction}{0.75}\renewcommand{\floatpagefraction}{0.75}
+\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\floatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{9pt plus 2pt minus 2pt}
+\input{numbers_text.tex}
+
+\begin{document}
+\title{Question-Conditioned Region Allocation for\\Byte-Capped Medical Visual Question Answering}
+\author{\IEEEauthorblockN{Ta Minh Tri (V202603143)}
+\IEEEauthorblockA{ELEC5130 Optimization for Communication Systems}}
+\maketitle
+
+\input{sections/abstract.tex}
+\input{sections/intro.tex}
+\input{sections/model.tex}
+\input{sections/methodology.tex}
+\input{sections/setup.tex}
+\input{sections/results.tex}
+\input{sections/discussion.tex}
+\input{sections/availability.tex}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\includepdf{ai_disclosure_form.pdf}
+\end{document}

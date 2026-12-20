@@ -1,0 +1,130 @@
+{
+ "ratio": 0.1,
+ "n_ours_only": 32,
+ "n_jpeg_only": 61,
+ "n": 1218,
+ "rows": [
+  {
+   "question_id": 100011,
+   "question": "are the lungs affected?",
+   "gold": "no",
+   "size": [
+    480,
+    590
+   ],
+   "panels": [
+    {
+     "method": "original",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex1_original.png"
+    },
+    {
+     "method": "resize_jpeg_c",
+     "answer": "Yes.",
+     "correct": false,
+     "file": "ex1_resize_jpeg_c.png",
+     "bytes": 1862,
+     "psnr": 28.3,
+     "selection": {}
+    },
+    {
+     "method": "resize_avif",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex1_resize_avif.png",
+     "bytes": 1888,
+     "psnr": 30.2,
+     "selection": {}
+    },
+    {
+     "method": "learned_anatomy",
+     "answer": "The lungs appear clear in this chest X-ray.",
+     "correct": false,
+     "file": "ex1_learned_anatomy.png",
+     "bytes": 1925,
+     "psnr": 25.3,
+     "selection": {
+      "0": "low",
+      "2": "low"
+     }
+    },
+    {
+     "method": "learned_anatomy_cf",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex1_learned_anatomy_cf.png",
+     "bytes": 1921,
+     "psnr": 25.4,
+     "selection": {
+      "0": "low",
+      "1": "low",
+      "2": "low"
+     }
+    }
+   ],
+   "cap": 1953
+  },
+  {
+   "question_id": 100315,
+   "question": "is there abnormal air present under the diaphragm?",
+   "gold": "no",
+   "size": [
+    1024,
+    815
+   ],
+   "panels": [
+    {
+     "method": "original",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex2_original.png"
+    },
+    {
+     "method": "resize_jpeg_c",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex2_resize_jpeg_c.png",
+     "bytes": 3328,
+     "psnr": 30.6,
+     "selection": {}
+    },
+    {
+     "method": "resize_avif",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex2_resize_avif.png",
+     "bytes": 3461,
+     "psnr": 33.2,
+     "selection": {}
+    },
+    {
+     "method": "learned_anatomy",
+     "answer": "No.",
+     "correct": true,
+     "file": "ex2_learned_anatomy.png",
+     "bytes": 2900,
+     "psnr": 28.7,
+     "selection": {
+      "0": "low",
+      "11": "low"
+     }
+    },
+    {
+     "method": "learned_anatomy_cf",
+     "answer": "Yes.",
+     "correct": false,
+     "file": "ex2_learned_anatomy_cf.png",
+     "bytes": 3580,
+     "psnr": 29.0,
+     "selection": {
+      "0": "low",
+      "10": "low",
+      "11": "low"
+     }
+    }
+   ],
+   "cap": 3592
+  }
+ ]
+}

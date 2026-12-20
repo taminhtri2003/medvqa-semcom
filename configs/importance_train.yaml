@@ -1,0 +1,20 @@
+# QCAIN training (teacher labels from TRAIN images; early stopping on DEV images; test never read)
+seeds: [0, 1, 2]
+variants: [question, anatomy]     # LEARNED_QUESTION, LEARNED_ANATOMY (same architecture; anatomy inputs zeroed in 'question')
+train:
+  hidden: 128
+  dropout: 0.2
+  lr: 0.001
+  weight_decay: 0.01
+  epochs: 60
+  patience: 10
+  batch_size: 960                 # = 10 complete (QA, base) groups of 48 candidates
+  target_scale: 10.0              # Delta (nats/token) is multiplied by this before Huber
+  huber_delta: 1.0
+  lambda_reg: 1.0
+  lambda_rank: 1.0
+  rank_margin: 0.01               # pairs with |Delta_i - Delta_j| <= margin are ignored for ranking
+heuristic:                        # untrained-utility parameters (also used by run_experiment)
+  tau: 0.05
+  beta: 0.5
+  anat_floor: 0.2

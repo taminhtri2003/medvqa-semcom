@@ -1,0 +1,25 @@
+{
+ "question_id": 100351,
+ "question": "is there cardiomegaly?",
+ "gold": "no",
+ "ratio": 0.1,
+ "cap": 2947,
+ "bytes": 2917,
+ "base_scale_initial": 8,
+ "base_scale": 8.0,
+ "base_quality": 50,
+ "filled": true,
+ "selection": {
+  "6": "low",
+  "7": "low",
+  "9": "low",
+  "10": "low",
+  "11": "low"
+ },
+ "answer": "No.",
+ "correct": true,
+ "size": [
+  768,
+  630
+ ]
+}

@@ -1,0 +1,156 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,left=16mm,right=16mm,top=14mm,bottom=15mm,footskip=6mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,booktabs,graphicx,xcolor,enumitem,float}
+\usepackage[detect-all]{siunitx}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black]{hyperref}
+\setlist{nosep,leftmargin=1.1em,topsep=1pt}
+\setlength{\parskip}{2pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{6pt}\setlength{\floatsep}{5pt}\setlength{\intextsep}{4pt}
+\linespread{1.03}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-4.5pt}{1.5pt}{\normalfont\fontsize{11}{13}\selectfont\bfseries}}
+\makeatother
+\newcommand{\done}{\textcolor[HTML]{1B7F4F}{\textbf{[Completed]}}}
+\newcommand{\planned}{\textcolor[HTML]{2A78D6}{\textbf{[Planned, not yet tested]}}}
+\sisetup{table-number-alignment=center,group-separator={,}}
+\input{numbers_revised.tex}
+
+\begin{document}
+\begin{center}
+{\fontsize{15}{18}\selectfont\bfseries Learning Question-Conditioned Anatomical Importance for\\[1pt]
+Rate-Constrained Medical Visual Question Answering}\\[3pt]
+{\small Interim report \quad$\cdot$\quad Ta Minh Tri \quad$\cdot$\quad ID V202603143 \quad$\cdot$\quad
+Optimization for Communication Systems \quad$\cdot$\quad 8 November 2026}
+\end{center}
+
+\section{Research question and communication motivation}
+Offloading medical visual question answering (VQA) to a vision-language model (VLM) on a server turns the image uplink
+into a rate-limited channel. With a hard payload limit, the sender should spend bytes on the parts of the image that
+bear on the question being asked. In communication-systems terms, this is rate allocation under a hard rate
+constraint, where distortion is judged by the receiver's task, as in goal-oriented semantic
+communication~\cite{liu2025goal}. Here the task is answering the question correctly. A client sends a grayscale medical image (at most $B$ bytes)
+and a text question to a frozen VLM over an assumed error-free link. \textbf{Research question:} can learned,
+question-conditioned region utilities guide exact-byte allocation better than conventional codecs and untrained
+question-aware heuristics, measured by answer accuracy under the same transmitted-byte budget caps? \textbf{Null
+hypothesis:} learned utilities give no accuracy gain over the untrained question-aware allocation.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{figures/Figure1.pdf}{%
+\includegraphics[width=\linewidth]{figures/Figure1.pdf}
+\caption{Overview on a real SLAKE CT test image, rule-selected (first CT test question naming an organ), at $r{=}0.30$.
+(a)~End-to-end system; the receiver decodes only the \exPay-B payload ($B=\exB$\,B). \textbf{Failure case}: the
+compressed-payload answer is ``Yes'' (wrong; reference ``No''); the full-image answer is ``No'' (correct).
+(b)~Regions, measured crop costs (region~7), problem~\eqref{eq:mckp} and container layout. (c)~Offline training with
+reference answers versus deployment, where the sender has no reference answer and does not query the VLM.}}{%
+\includegraphics[width=\linewidth]{figures/figure1_composite.pdf}
+\caption{Overview on real SLAKE images; the test example is rule-selected (first CT test question naming an organ),
+$r{=}0.30$. (a)~Offline teacher labels on a training image. (b)~Deployed sender: QCAIN utilities and MILP crops; no
+reference answer, no VLM query. (c)~Receiver. \textbf{Failure case}: the compressed-payload answer is ``Yes'' (wrong;
+reference ``No''); the full-image answer is ``No'' (correct). (d)~Crops of region~7 with measured costs. (e)~Payload:
+$F=\exF$\,B plus \exCrops\,B of crops gives \exPay\,B $\le B=\exB$\,B.}}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Problem formulation}
+The image $I$ is split into $N{=}16$ regions ($4{\times}4$ grid). A base layer is always sent: $I$ downsampled by 8 or
+4 and JPEG-coded~\cite{wallace1992jpeg} at quality 40, chosen by a fixed rule (the higher-PSNR base costing at most
+$0.6B$). Its cost $F$ includes a 16-byte header and a 4-byte cyclic redundancy check (CRC). For region $i$ the sender
+may add one independently JPEG-coded crop at level $q\in\mathcal Q=\{$low ($2{\times}$ downsampled, quality 50),
+medium (quality 50), high (quality 85)$\}$ with measured cost $c_{iq}$, including a 6-byte record. With binary
+decisions $x_{iq}$ and predicted utilities $\hat u_{iq}$ (Section~3), the sender solves
+\begin{equation}
+\max_{\mathbf x}\ \sum_{i=1}^{N}\sum_{q\in\mathcal Q}\hat u_{iq}x_{iq}\quad
+\text{s.t.}\quad F+\sum_{i=1}^{N}\sum_{q\in\mathcal Q}c_{iq}x_{iq}\le B,\qquad
+\sum_{q\in\mathcal Q}x_{iq}\le 1\ \ (i=1,\dots,N),\qquad x_{iq}\in\{0,1\}.
+\label{eq:mckp}
+\end{equation}
+A region with all $x_{iq}=0$ keeps only the base. With fixed utilities and costs, \eqref{eq:mckp} is a multiple-choice
+knapsack problem~\cite{kellerer2004mckp}, solved with HiGHS~\cite{huangfu2018highs} via SciPy~\cite{virtanen2020scipy}
+at zero relative gap. The solution is optimal for the surrogate objective in \eqref{eq:mckp}; VQA accuracy is
+measured afterwards. The payload length equals the
+left-hand side of the byte constraint exactly. Caps are $B=\lfloor r\,|\mathrm{JPEG}_{q50}(I)|\rfloor$,
+$r\in\{0.15,0.20,0.30,0.45\}$, where $|\mathrm{JPEG}_{q50}(I)|$ is the size of the image's full-resolution JPEG at
+quality 50. \emph{Assumptions:} error-free link; every method sends the question as text outside $B$; the receiver
+decodes only the payload and runs MedGemma 1.5 4B-it~\cite{sellergren2026medgemma15,medgemma15card}, frozen
+(revision 91850547, BF16, greedy decoding, one fixed prompt).
+
+\section{Method, principal reference, baselines and evaluation plan}
+\textbf{Principal reference.} Liu \emph{et al.}~\cite{liu2025goal} maximize wireless VQA accuracy by ranking
+question-relevant bounding boxes for transmission. We keep the task-oriented objective but replace the channel model by
+an exact byte cap and learn the region ranking from a frozen medical VLM. QCAIN (question-conditioned
+anatomical importance network, \qcainParams{} trainable parameters) predicts $\hat u_{iq}=f_\theta(I,Q,R_i,q)$ from
+frozen BiomedCLIP~\cite{zhang2025biomedclip} embeddings of region $R_i$, the image and question $Q$, the predicted
+occupancy of organs named in $Q$, and the measured crop bytes and distortion. Offline supervision uses
+training images with reference answers $a^\ast$:
+$\Delta_{iq}=\mathcal L(a^\ast\mid\hat I_{\mathrm{base}},Q)-\mathcal L(a^\ast\mid\hat I_{\mathrm{base}}\oplus R_{iq},Q)$,
+where $\mathcal L$ is MedGemma's teacher-forced answer negative log-likelihood (NLL) averaged over answer tokens and
+$\oplus$ inserts the decoded crop. Training uses a Huber plus pairwise-ranking loss and 3 seeds (deployed as their
+mean) on \tlTrainRows{} labels (\tlTrainImg{} images, \tlTrainQA{} questions); \tlDevRows{} dev labels serve only for
+early stopping. As a surrogate, $\hat u$ ignores crop interactions. \textbf{Baselines} under the same caps: global
+JPEG; resize+JPEG (best sender-side PSNR), the strongest conventional codec; a fidelity-only region-of-interest (ROI)
+MILP; random ROIs; an untrained question-aware MILP (BiomedCLIP region-question similarity times distortion gain);
+controls (question-only model, greedy solver, shuffled question); and a gold-box oracle using test annotations
+(analysis only). \textbf{Evaluation plan.} Exact-match accuracy of the frozen VLM per cap and pooled over caps on
+SLAKE~\cite{liu2021slake} English visual questions, re-split by image (\nImgTrain/\nImgDev/\nImgTest{} images) because
+the official train and test splits share \ovTrTe{} image IDs; paired differences with 95\% intervals from \nBoot{}
+image-clustered bootstrap resamples. Pre-registered criterion: lower CI bound of QCAIN+MILP minus the untrained
+question-aware MILP above zero.
+
+\section{Completed progress and main results}
+\begin{itemize}
+\item \done{} \textbf{Byte-exact codec and solver.} \nPayloadsAll{} dev and test payloads, 0 cap violations, all
+decoded by the receiver with CRC and length checks; the MILP matched brute-force optima on small instances; unit tests
+pass.
+\item \done{} \textbf{Learning signal.} On dev images QCAIN ranks the 48 candidate crops of each (question, base) group
+with mean Spearman correlation \qcainSpearman{} (mean of three seeds) against \heurQSpearman{} for the untrained
+utility. The signal is measurable but weak.
+\item \done{} \textbf{Pre-registered test run} (\nTestQA{} questions, \nTestImg{} images, configuration frozen by hash
+before the run, no re-tuning). Pooled over caps, QCAIN+MILP beat the untrained question-aware MILP by \dTestLAvsHQ{}
+points (95\% CI \ciTestLAvsHQ)\footnote{Differences use unrounded paired results (\accExactLA{} $-$ \accExactHQ{}
+$=$ \dExactLAvsHQ{} points).}, meeting the criterion, while using \useTestLA\% of the cap (untrained \useTestHQ\%,
+resize+JPEG \useTestRJ\%). Its pooled accuracy (\accTestLA\%) was \emph{below} resize+JPEG (\accTestRJ\%;
+\dTestLAvsRJ{} \ciTestLAvsRJ): resize+JPEG led at $r\le0.20$, QCAIN+MILP at $r\ge0.30$ (Fig.~2). A shuffled question
+costs \dTestLAvsLAS{} \ciTestLAvsLAS, so the question is used; MILP versus greedy (\dTestLAvsLAG{} \ciTestLAvsLAG)
+and anatomy inputs (\dTestLAvsLQ{} \ciTestLAvsLQ) are not distinguishable from zero.
+\end{itemize}
+The learned utilities therefore improve on the untrained allocation, while resize-based compression stays ahead.
+\textbf{Difficulties identified:} the ranking signal is weak; at $r\le0.20$ the base layer and per-crop JPEG headers
+consume much of the cap; QCAIN leaves about a fifth of the cap unused; credentialed access to question-grounded chest
+X-ray boxes is pending.
+
+\begin{figure}[t]
+\begin{minipage}[t]{0.43\linewidth}\vspace{0pt}
+\centering\includegraphics[width=\linewidth]{figures/fig2_rate_accuracy.pdf}
+\caption{Test accuracy per budget cap (\nTestQA{} questions per point). Band: per-cap 95\% CI of QCAIN+MILP (500
+image-clustered bootstrap resamples). Text only: \accTestText\%.}
+\label{fig:rate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}\vspace{0pt}
+\captionof{table}{Test accuracy (\%) pooled over caps and at the extreme caps; mean share of the cap used by feasible
+payloads. $^\dagger$Best conventional codec. $^\ddagger$No quality fits the cap in \gjInfeas\% of cases (answered
+from text only).}
+\label{tab:res}
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\input{table1_results.tex}
+\end{minipage}
+\end{figure}
+
+\section{Limitations and plan to the final report}
+The NLL utility is only a surrogate for accuracy, and \eqref{eq:mckp} is additive, so interactions among crops are not
+modelled. Results cover one frozen VLM, one prompt, one dataset re-split by image (not comparable to published SLAKE
+results) and 128 test images, with effects of 1--2 points; no clinical-use claim follows. \textbf{Plan}
+\planned: (1)~accuracy-aware training targets; (2)~spending the unused cap, e.g.\ on base quality; (3)~a second VLM and
+prompt; these reuse the current pipeline and come first. Then (4)~packet loss on the link and (5)~question-grounded
+boxes (GEMeX) once MIMIC-CXR access is approved.
+
+\clearpage
+\small
+\bibliographystyle{IEEEtran}
+\bibliography{references_verified}
+\end{document}

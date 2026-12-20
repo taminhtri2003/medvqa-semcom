@@ -1,0 +1,8 @@
+# Sender-side deployment of QCAIN (frozen during evaluation)
+variants: {LEARNED_QUESTION: question, LEARNED_ANATOMY: anatomy}
+ensemble_seeds: [0, 1, 2]
+device: cpu
+features: {image: "BiomedCLIP ViT-B/16 region crops of client pixels", text: "BiomedCLIP PubMedBERT question embedding",
+           anatomy: "artifacts/checkpoints/localizer_4x4.pt (trained on train boxes only)"}
+utility_none_action: 0.0
+solver: milp   # learned_anatomy_greedy uses the greedy solver for the MILP ablation

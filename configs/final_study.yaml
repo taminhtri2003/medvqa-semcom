@@ -1,0 +1,58 @@
+# Final-study evaluation settings (frozen by scripts/freeze_final.py; see configs/protocol_final.yaml).
+seed: 0
+seeds: [0, 1, 2]                 # QCAIN ensembles = mean of 3 seed checkpoints
+alpha: 0.6                       # interim base rule
+budget_ratios: [0.05, 0.10, 0.15, 0.20, 0.30, 0.45]   # B = floor(r * |JPEG_q50(I)|)
+caps:                            # max QA per image (seeded); null = all
+  slake_dev: 4
+  slake_test: null
+  vqarad: 4
+  omni: null                     # one QA per image by construction
+runs:
+  medgemma:
+    batch: 16
+    methods_dev:
+      - global_jpeg
+      - resize_jpeg
+      - heuristic_question
+      - learned_anatomy
+      - resize_jpeg_c
+      - resize_webp
+      - resize_avif
+      - resize_j2k
+      - resize_mbt
+      - pgp_jpeg_c
+      - heuristic_question_c
+      - heuristic_question_cf
+      - learned_anatomy_c
+      - learned_anatomy_cf
+      - learned_acc_c
+      - learned_acc_cf
+      - learned_acc_cf_greedy
+    methods:
+      - global_jpeg
+      - resize_jpeg
+      - heuristic_question
+      - learned_anatomy
+      - resize_jpeg_c
+      - resize_webp
+      - resize_avif
+      - resize_j2k
+      - resize_mbt
+      - pgp_jpeg_c
+      - heuristic_question_cf
+      - learned_anatomy_c
+      - learned_anatomy_cf
+      - learned_acc_cf
+  qwen3vl8b:                     # receiver-transfer check: same payloads, different frozen VLM
+    batch: 16
+    methods_dev: []
+    methods:
+      - resize_jpeg
+      - resize_jpeg_c
+      - resize_mbt
+      - pgp_jpeg_c
+      - heuristic_question_cf
+      - learned_anatomy
+      - learned_anatomy_cf
+      - learned_acc_cf

@@ -1,0 +1,24 @@
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l l rrr rr}
+\toprule
+ & & \multicolumn{3}{c}{VQA-RAD} & OmniMedVQA & SLAKE test\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-6}\cmidrule(lr){7-7}
+ & Comparison & $\Delta$ (pts) & 95\% CI & $p$ & $\Delta$ (pts) & $\Delta$ (pts)\\
+\midrule
+P1 & BRACE vs Resize + compact JPEG & -0.5 & [-1.2, +0.3] & 0.216 & -2.2 & -0.8\\
+P2 & BRACE vs QCAIN baseline & +1.2 & [+0.6, +1.8] & $<$0.001$^\dagger$ & +4.0 & +3.5\\
+P3 & BRACE vs BRACE-Heur & +0.7 & [+0.0, +1.3] & 0.038 & +0.6 & +2.1\\
+\midrule
+ & BRACE vs Resize + JPEG & -0.3 & [-1.0, +0.4] & 0.401 & -1.2 & +1.4\\
+ & BRACE vs Resize + WebP & -0.9 & [-1.7, -0.1] & 0.033 & -3.0 & -1.6\\
+ & BRACE vs Resize + AVIF & -1.0 & [-2.0, -0.1] & 0.031 & -0.5 & -1.0\\
+ & BRACE vs Resize + JPEG 2000 & -0.8 & [-1.7, +0.1] & 0.076 & -1.9 & +0.9\\
+ & BRACE vs Resize + mbt2018 & -0.2 & [-1.3, +0.9] & 0.742 & +1.7 & -0.6\\
+ & BRACE vs PGP + compact JPEG & -0.7 & [-1.5, -0.0] & 0.042 & -2.3 & -0.5\\
+\midrule
+ & BRACE w/o refinement vs QCAIN baseline & +0.7 & [+0.2, +1.1] & 0.004 & +2.7 & +3.1\\
+ & BRACE vs BRACE w/o refinement & +0.6 & [+0.2, +1.0] & 0.011 & +1.3 & +0.5\\
+ & BRACE-Acc vs BRACE & -0.0 & [-0.6, +0.5] & 0.948 & -0.5 & -0.4\\
+ & Resize + compact JPEG vs Resize + JPEG & +0.2 & [-0.1, +0.4] & 0.309 & +1.0 & +2.2\\
+ & PGP + compact JPEG vs Resize + compact JPEG & +0.3 & [-0.1, +0.6] & 0.141 & +0.1 & -0.3\\
+\bottomrule
+\end{tabular*}

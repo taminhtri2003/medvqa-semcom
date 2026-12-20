@@ -1,0 +1,14 @@
+\newcommand{\REPROLA}{44.5\%}
+\newcommand{\REPRORJ}{45.0\%}
+\newcommand{\REPROORIG}{45.8\%}
+\newcommand{\NROWSALL}{353,784}
+\newcommand{\SLAKECONTRASTS}{On the SLAKE test set, P2 ($+3.5$, $[+2.5,+4.7]$) and P3 ($+2.1$, $[+1.3,+2.9]$) are positive
+and P1 again includes zero ($-0.8$, $[-1.7,+0.0]$).}
+\newcommand{\QWENTEXT}{The gain over the baseline does not transfer to a receiver that did not supply the training labels
+(Table~\ref{tab:qwen}). When Qwen3-VL-8B answers from the same VQA-RAD payloads, BRACE differs from the QCAIN baseline by $+0.1$ points ($[-0.5,+0.7]$) and from compact JPEG by
+$-0.9$ points ($[-1.7,-0.1]$). Utilities fitted to the likelihoods of MedGemma thus seem to be specific to that receiver.
+The test has limited resolution, however. Qwen3-VL reaches 51.4\% with the full image and 34.6\% without any image, and
+all methods stay within 3 points of the full image, so little accuracy is left to recover.}
+\newcommand{\QWENSLIDE}{\begin{itemize}\item full image 51.4\%, question only 34.6\%\item every method within 3 points
+of the full image\item ours $-0.9$ vs compact JPEG; no gain over the QCAIN baseline ($+0.1$)\item utilities learned from MedGemma
+do not transfer\end{itemize}}

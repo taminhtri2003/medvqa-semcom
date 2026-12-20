@@ -1,0 +1,70 @@
+\documentclass[tikz,border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.9]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{newtxsf}
+\usepackage{graphicx}
+\graphicspath{{figures/system/}{system/}}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\definecolor{ink}{HTML}{2B2E34}\definecolor{acc}{HTML}{C8372D}\definecolor{accbg}{HTML}{FBEDEB}
+\definecolor{snd}{HTML}{EEF2F8}\definecolor{rcv}{HTML}{F1F5EE}\definecolor{navy}{HTML}{3C5488}\definecolor{grn}{HTML}{4F7A28}
+\definecolor{basec}{HTML}{7F95BD}\definecolor{hdr}{HTML}{4A4F57}\definecolor{ln}{HTML}{8A919A}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize\color{ink}, >={Stealth[length=5pt]}, x=1mm, y=1mm,
+  pic/.style={inner sep=0pt, anchor=north west},
+  head/.style={font=\footnotesize\bfseries\color{ink}, anchor=south west, inner sep=0pt, text depth=0.5mm, text height=2mm},
+  txt/.style={font=\scriptsize\color{ink}, anchor=north west, align=left, inner sep=0pt},
+  box/.style={draw=ln, line width=0.5pt, rounded corners=1.5pt, fill=white, align=center, inner sep=2pt, font=\scriptsize\color{ink}},
+  ext/.style={box, draw=acc, fill=accbg, line width=0.8pt},
+  arr/.style={->, line width=1pt, ink}]
+\def\W{24.6}\def\Hh{30}
+% ------------------------------------------------ bands
+\fill[snd, rounded corners=3pt] (0,0) rectangle (178,-52);
+\fill[rcv, rounded corners=3pt] (0,-66) rectangle (178,-105);
+\node[head, text=navy, anchor=north west] at (3,-2) {Sender (client): never queries the VLM};
+\node[head, text=grn, anchor=north west] at (3,-68) {Receiver (server)};
+% ------------------------------------------------ sender
+\node[head] at (3,-11.5) {1\;\;Image and question};
+\node[pic] (in) at (3,-13) {\includegraphics[height=\Hh mm]{input.png}};
+\node[txt] at (3,-44.5) {``Is there cardiomegaly?''};
+\node[head] at (39,-11.5) {2\;\;Predicted utility};
+\node[pic] (util) at (39,-13) {\includegraphics[height=\Hh mm]{utility.png}};
+\node[txt] at (39,-44.5) {QCAIN score of each cell\\over the coarse base layer};
+\node[head] at (75,-11.5) {3\;\;Exact allocation};
+\node[box, anchor=north west, text width=30mm, minimum height=\Hh mm] (milp) at (75,-13)
+  {Multiple-choice\\knapsack\\[4pt]$\max\ \sum \hat u_{iq}x_{iq}$\\[3pt]$F+\sum c_{iq}x_{iq}\le B$\\[3pt]$\sum_q x_{iq}\le 1$};
+\node[txt] at (75,-44.5) {48 binary variables,\\solved with HiGHS};
+\node[head] at (117,-11.5) {4\;\;Selected crops};
+\node[pic] (pay) at (117,-13) {\includegraphics[height=\Hh mm]{payload.png}};
+\node[txt] at (117,-44.5) {5 of 16 cells (blue) sent\\at higher resolution};
+\node[ext, anchor=north west, text width=24mm, minimum height=13.5mm] (u2) at (149,-13) {\textbf{Base refinement}\\with unused bytes};
+\node[ext, anchor=north west, text width=24mm, minimum height=13.5mm] (u1) at (149,-29.5) {\textbf{Compact container}\\without JPEG\\headers};
+\draw[arr] (in.east) -- (util.west);
+\draw[arr] (util.east) -- (milp.west);
+\draw[arr] (milp.east) -- (pay.west);
+\draw[arr] (pay.east) ++(0,8.25) -- (u2.west);
+\draw[arr] (u2.south) -- (u1.north);
+% ------------------------------------------------ offline teacher
+\node[ext, anchor=south west, text width=66mm] (teach) at (39,4.5) {\textbf{Offline training on SLAKE:} effect of each crop on the\\frozen VLM, as likelihood gain or first-token margin};
+\draw[arr, dashed, acc, line width=0.8pt] (51.3,4.5) -- (51.3,-7);
+% ------------------------------------------------ payload drawn to scale, 1 mm = 20 B: container 19, base 813, crops 493+476+376+316+424
+\fill[hdr] (3,-62.5) rectangle ++(0.95,5);
+\fill[basec] (3.95,-62.5) rectangle ++(40.3,5);
+\foreach \x/\w in {44.60/24.65,69.25/23.80,93.05/18.80,111.85/15.80,127.65/21.20}{\fill[acc!80] (\x,-62.5) rectangle ++(\w-0.35,5);}
+\draw[ink, dashed, line width=0.7pt] (150.35,-64) -- (150.35,-56);
+\node[font=\scriptsize\color{white}] at (24.8,-60) {Base layer, 813 B};
+\node[font=\scriptsize\color{white}] at (81.4,-60) {Crops, 2,085 B};
+\node[txt, anchor=west] at (152.2,-60) {2,917 B of 2,947 B cap};
+\draw[arr] (u1.south) -- ++(0,-13.6);
+\draw[arr] (161,-62.2) -- (161,-77.5);
+% ------------------------------------------------ receiver
+\node[box, text width=26mm, minimum height=14mm] (dec) at (161,-85) {Decode the base,\\paste the crops};
+\node[pic] (rec) at (103,-70.5) {\includegraphics[height=29mm]{received.png}};
+\node[txt] at (103,-101) {Image seen by the VLM};
+\node[box, text width=32mm, minimum height=14mm] (vlm) at (72,-85) {Frozen VLM\\MedGemma 1.5 4B};
+\node[box, text width=26mm, minimum height=14mm] (ans) at (22,-85) {Answer: ``No.''\\Reference: no};
+\draw[arr] (dec.west) -- (rec.east |- dec.west);
+\draw[arr] (rec.west |- vlm.east) -- (vlm.east);
+\draw[arr] (vlm.west) -- (ans.east);
+\end{tikzpicture}
+\end{document}

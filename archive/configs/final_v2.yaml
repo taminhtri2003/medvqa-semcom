@@ -1,0 +1,25 @@
+# v2 matched-budget evaluation (P1-P6). Developed and tuned on TRAIN/DEV only after the v1 test run;
+# frozen (configs/protocol_v2.yaml) before its single test run. Same data, VLM, prompt, budgets and statistics as v1.
+seed: 0
+budget_ratios: [0.15, 0.20, 0.30, 0.45]
+alpha: 0.6
+max_q_per_image: {dev: 4, test: null}
+vlm_batch: 16
+learned:
+  seeds: [0, 1, 2]
+v2:
+  calibration: artifacts/v2/calibration.json   # rho, kappa (dev teacher labels); lam, g_adj, g_any (train sets)
+  base_head_seeds: [0, 1, 2]
+  dfl_seeds: [0, 1, 2]
+  warp_beta: 0.6
+methods:
+  - resize_jpeg              # references (identical payloads to v1 -> VLM cache)
+  - heuristic_question
+  - learned_anatomy
+  - v2_joint                 # P1+P2+P3
+  - v2_joint_noint           # P1+P2
+  - v2_joint_plain           # P1
+  - v2_dfl                   # P4
+  - v2_full                  # P1+P2+P3+P4
+  - v2_prefilter             # P5
+  - v2_warp                  # P6

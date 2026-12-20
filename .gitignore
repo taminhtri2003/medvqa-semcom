@@ -1,0 +1,42 @@
+# Python
+.venv*/
+.conda/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Datasets and generated artifacts
+/data/
+/artifacts/
+
+# LaTeX build files and generated exports (the paper, slides and figures are tracked explicitly)
+/reports/**/*.pdf
+/reports/**/*.png
+/reports/**/*.jpg
+/reports/**/*.jpeg
+/reports/**/*.aux
+/reports/**/*.bbl
+/reports/**/*.blg
+/reports/**/*.fdb_latexmk
+/reports/**/*.fls
+/reports/**/*.log
+/reports/**/*.nav
+/reports/**/*.out
+/reports/**/*.snm
+/reports/**/*.synctex.gz
+/reports/**/*.toc
+/reports/**/*.vrb
+
+# Local files
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+*.token

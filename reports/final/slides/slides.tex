@@ -1,0 +1,242 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,amsmath,graphicx,xcolor,array}
+\setbeamerfont{title}{size=\large}
+\definecolor{ours}{HTML}{C8372D}
+\definecolor{base}{HTML}{3C5488}
+\setbeamercolor{frametitle}{bg=base!85!black}
+\setbeamercolor{progress bar}{fg=ours}
+\graphicspath{{../figures/}}
+\input{../numbers_text.tex}
+\newcommand{\hl}[1]{\textcolor{ours}{\textbf{#1}}}
+
+\title{Question-conditioned region allocation for byte-capped medical VQA}
+\subtitle{A reproduction, a controlled extension and external validation}
+\author{Ta Minh Tri (V202603143)}
+\institute{ELEC5130 Optimization for Communication Systems, final project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{frame}{Problem and research question}
+\begin{itemize}
+\item A client sends an image + question to a remote, \textbf{frozen} medical VLM (MedGemma 1.5 4B).
+\item The uplink has a \textbf{hard byte cap} $B$: the payload must fit, exactly.
+\item The receiver answers one known question, so the right distortion is \emph{answer correctness}, not PSNR.
+\end{itemize}
+\vspace{0.8em}
+\begin{block}{Research question}
+At identical exact byte caps, does learned question-conditioned region allocation make the VLM answer more questions
+correctly than the best conventional codec, and does this hold on unseen datasets and receivers?
+\end{block}
+\end{frame}
+
+\begin{frame}{Sender and receiver}
+\centering
+\includegraphics[height=0.74\textheight]{fig_system.pdf}\\[3pt]
+\small The sender never queries the VLM and never sees the answer; the receiver rebuilds the image and asks the frozen VLM.
+\end{frame}
+
+\begin{frame}{System model and optimization problem}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+Base layer (8$\times$ or 4$\times$ down-scaled) $+$ one crop per region $i$ of a $4{\times}4$ grid at level
+$q\in\{\text{low},\text{med},\text{high}\}$; exact integer byte cost $c_{iq}$.
+\begin{align*}
+\max_{x}\ & \textstyle\sum_{i,q}\hat u_{iq}\,x_{iq}\\
+\text{s.t.}\ & F+\textstyle\sum_{i,q}c_{iq}\,x_{iq}\le B\\
+& \textstyle\sum_q x_{iq}\le1\ \ \forall i,\quad x_{iq}\in\{0,1\}
+\end{align*}
+Multiple-choice knapsack, 48 binaries, solved by \textbf{HiGHS MILP} (gap 0).
+\column{0.48\textwidth}
+\small
+\textbf{Assumptions}: error-free link (erasures studied separately), question sent as text, shared codec tables,
+frozen receiver, independent crop streams $\Rightarrow$ costs add exactly.\\[0.5em]
+\textbf{Utilities} $\hat u_{iq}$: QCAIN (258k params) on frozen BiomedCLIP features, trained offline on the VLM's
+teacher-forced likelihood change.\\[0.5em]
+\textbf{Baselines} solve the same cap: choose (resize, quality) with max PSNR s.t. $|\text{stream}|\le B$.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Reproduced QCAIN baseline and what limits it}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+\textbf{Reproduced} against the reported values:
+\begin{itemize}
+\item SLAKE re-split: byte-identical
+\item localizer AUROC 0.984 / Dice 0.592: exact
+\item 138,720 teacher labels, 50.8\% positive: same
+\item QCAIN dev Spearman within 0.016 per seed
+\item SLAKE test QCAIN baseline \REPROLA{} (reported 44.5\%)
+\end{itemize}
+\column{0.48\textwidth}
+\small
+\textbf{Why the baseline does not win}:
+\begin{itemize}
+\item every crop pays a full \textbf{$\sim$190 B JPEG header}
+\item the knapsack leaves \textbf{19\%} of the cap unused
+\item NLL label rewards confidence, not correctness
+\item caps $r\ge0.15$ leave $\le$2.4 points of headroom
+\item JPEG is the strongest baseline; one dataset; reused test split
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Controlled extension: one change at a time}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}}
+\toprule
+Upgrade & What changes & Controlled against\\
+\midrule
+\hl{U1} compact container & receiver rebuilds JPEG headers; streams byte-identical; $-145$\,B per crop & QCAIN baseline, same pixels\\
+\hl{U2} fill-up & 2nd stage: leftover bytes re-code the base at highest PSNR that fits & QCAIN + U1\\
+\hl{U3} accuracy target & label $\sigma(m_{iq})-\sigma(m_{\rm base})$, first-token margin & QCAIN + U1 + U2 (NLL)\\
+\bottomrule
+\end{tabular}
+\vspace{1em}
+
+\small Plus a wider evaluation: 2 external test sets, 6 caps from $r=0.05$, 5 codec families (JPEG, WebP, AVIF,
+JPEG 2000, learned mbt2018), a 2026 prompt-guided prefilter, a second VLM receiver and packet erasures.
+\end{frame}
+
+\begin{frame}{Pre-registered protocol}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\small
+\begin{itemize}
+\item Train + select on SLAKE only. Dev rule picked \hl{QCAIN + U1 + U2} (45.1\% vs 44.6\% for U3).
+\item Frozen config + model hashes \emph{before} any test run.
+\item \textbf{Primary test set: VQA-RAD} (314 images, 1,218 Q). Secondary: OmniMedVQA (600 MC Q, 4 modalities),
+SLAKE test (replication).
+\item P1 vs compact JPEG, P2 vs QCAIN baseline, P3 vs untrained heuristic + U1 + U2; Holm, image-clustered bootstrap.
+\end{itemize}
+\column{0.45\textwidth}
+\small
+\begin{block}{Validation (VQA-RAD, re-run)}
+\begin{itemize}
+\item 29,232 MILP solves: \textbf{100\% optimal}
+\item max gap to exact DP: $1.4\times10^{-6}$ (tie-break)
+\item median solve 10.6 ms
+\item payloads over cap: \textbf{0} of \NROWSALL{}
+\item bytes and PSNR identical to logged runs
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Results: accuracy against the byte cap}
+\centering
+\includegraphics[height=0.74\textheight]{fig_rate.pdf}\\
+\small The region sender loses to compact JPEG only at small caps; from $r=0.20$ the difference includes zero.
+\end{frame}
+
+\begin{frame}{Pre-registered contrasts and the extension}
+\begin{columns}[T]
+\column{0.45\textwidth}
+\centering
+\includegraphics[height=0.76\textheight]{fig_contrasts.pdf}
+\column{0.53\textwidth}
+\small
+\textbf{VQA-RAD (primary)}
+\begin{itemize}
+\item P1 vs compact JPEG: $-0.5$ [$-1.2$, $+0.3$] \textbf{not supported}
+\item P2 vs QCAIN baseline: \hl{$+1.2$} [$+0.6$, $+1.8$], $p{=}0.0005$ \textbf{supported}
+\item P3 vs heuristic: $+0.7$, $p{=}0.038$, fails Holm
+\item AVIF and WebP are about 1 point better (intervals exclude 0)
+\end{itemize}
+\textbf{Extension}: U1 $+0.7$, U2 $+0.6$ (OmniMedVQA $+2.7$, $+1.3$); U3 $\approx 0$.\\[0.3em]
+\textbf{OmniMedVQA}: P2 $+4.0$, P1 $-2.2$ (significant).
+\end{columns}
+\end{frame}
+
+\begin{frame}{Robustness: second receiver and packet erasures}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\small
+\textbf{Qwen3-VL-8B} on the same VQA-RAD payloads (QCAIN not retrained):\\[0.3em]
+\QWENSLIDE
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{fig_erasure.pdf}\\
+{\scriptsize Region payloads degrade more gracefully than one stream, but sending a half-cap stream twice is more robust.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the receiver sees}
+\centering
+\includegraphics[height=0.74\textheight]{fig_examples.pdf}\\
+\small First disagreement in each direction at $r=0.10$. Over 1,218 questions: 32 in favor of the region sender, 61 in
+favor of compact JPEG.
+\end{frame}
+
+\begin{frame}{From bytes to fidelity to accuracy}
+\centering
+\includegraphics[width=\textwidth]{fig_bytes.pdf}\\[4pt]
+\small Crops make each decibel worth more (c), but a region payload has fewer decibels at the same size (b).
+\end{frame}
+
+\begin{frame}{Why the region sender does not beat the codecs}
+\small
+\begin{itemize}
+\item \textbf{Little headroom}: best codec at $r=0.05$ (WebP) is 5.4 points below the full image; within 1 point from $r=0.30$.
+\item \textbf{Global vs local fidelity}: region payload PSNR 27.6 dB vs 33.3 dB for AVIF at the same cap. At equal PSNR
+the region payload is 1 to 4 points more accurate, which is not enough to compensate.
+\item \textbf{Weak codec under the ROI layer}: AVIF/WebP need $\approx$22\% fewer bytes than JPEG at equal accuracy.
+\item \textbf{Weak, additive utilities}: dev Spearman $\approx$0.24; crop interactions ignored.
+\end{itemize}
+\vspace{0.4em}
+\textbf{Limitations}: MedGemma saw SLAKE/VQA-RAD in training; exact-match metric; one prompt; grayscale;
+i.i.d.\ erasures; one deviation (codec length-field bug fix, no result changed).
+\end{frame}
+
+\begin{frame}{Conclusion: reproduced vs own contribution}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\small
+\textbf{Reproduced}
+\begin{itemize}
+\item QCAIN baseline pipeline: split, localizer, labels, QCAIN, SLAKE accuracies
+\end{itemize}
+\textbf{Own contribution}
+\begin{itemize}
+\item U1 compact container, U2 fill-up stage, U3 accuracy target
+\item external, pre-registered evaluation; 5 codecs + PGP; Qwen; erasures
+\item solver/constraint validation against exact DP
+\end{itemize}
+\column{0.5\textwidth}
+\small
+\begin{block}{Findings}
+\begin{itemize}
+\item Extension improves the baseline: \hl{+1.2} (VQA-RAD), \hl{+4.0} (OmniMedVQA)
+\item Main hypothesis \textbf{not supported}: no gain over compact JPEG; AVIF/WebP better
+\item MILP: always optimal, 0 cap violations
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Demonstration}
+\small
+\begin{enumerate}
+\item Encode one VQA-RAD question under a cap, show MILP status, payload vs cap, decoded image, logged answer:
+\begin{verbatim}
+python scripts/demo.py --qid 100113 --ratio 0.10 [--vlm --gpu 0]
+\end{verbatim}
+\item Re-check solver optimality and constraints, regenerate the statistics, tables and figures from the logged runs:
+\begin{verbatim}
+python scripts/validate_final.py --merge
+python scripts/analyze_final.py
+python scripts/make_final_tables.py && python scripts/make_final_figures.py
+\end{verbatim}
+\item Full pipeline and settings: \texttt{README.md}, \texttt{configs/final\_study.yaml}, \texttt{configs/protocol\_final.yaml}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[standout]
+Questions?
+\end{frame}
+\end{document}

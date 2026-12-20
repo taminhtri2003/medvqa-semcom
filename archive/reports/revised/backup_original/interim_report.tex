@@ -1,0 +1,130 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=1.5cm,top=1.3cm,bottom=1.4cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,enumitem,hyperref,float}
+\usepackage[font=small,labelfont=bf,skip=2pt]{caption}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{2pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{6pt}\setlength{\floatsep}{4pt}\setlength{\intextsep}{4pt}
+\renewcommand{\baselinestretch}{0.97}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-4pt}{1.5pt}{\normalfont\normalsize\bfseries}}
+\makeatother
+\newcommand{\done}{\textcolor[HTML]{1B7F4F}{\textbf{[Completed]}}}
+\newcommand{\planned}{\textcolor[HTML]{2A78D6}{\textbf{[Planned]}}}
+\input{numbers.tex}
+
+\begin{document}
+\begin{center}
+{\large\bfseries Learning Question-Conditioned Anatomical Importance for\\ Rate-Constrained Medical Visual Question Answering}\\[1pt]
+{\small Interim report \quad$\cdot$\quad [STUDENT NAME] \quad$\cdot$\quad [STUDENT ID] \quad$\cdot$\quad 8 November 2026}
+\end{center}
+
+\section{Research question and communication-systems motivation}
+A client (e.g.\ a tele-radiology terminal) sends an image and a question to a remote vision--language model (VLM) over a
+byte-limited link (Fig.~\ref{fig:pipeline}b--c). The receiver needs enough of the image to answer \emph{this} question, not a
+faithful copy. This is goal-oriented semantic communication~\cite{liu2025goal}, here with exact byte accounting instead of a
+channel model. \textbf{Question:} can a \emph{learned} question-conditioned importance model, combined with exact-byte
+optimization, keep a frozen medical VLM more accurate than conventional and untrained question-aware codecs at the same
+transmitted bytes? Null hypothesis: no gain over the best untrained question-aware allocation.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{fig1_pipeline.pdf}
+\caption{Problem and method on real SLAKE images. (a) Teacher labels from the frozen VLM on a training image (first CT
+training question naming an organ). (b) Sender on a test image (first CT test question naming an organ; rule-selected,
+not by outcome), $r{=}0.30$: QCAIN predicts per-region utility and an exact MILP picks crops. (c) The server decodes only
+the received bytes; the answer is the logged VLM output (here wrong, as for every compressed method). (d) Real decoded
+crops of one region at each action with exact costs. (e) The transmitted payload, to scale.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Formal problem}
+The image $I$ is split into $N{=}16$ grid regions (Fig.~\ref{fig:pipeline}b). A base layer (downscaled JPEG, $8{\times}$ or
+$4{\times}$ at quality 40, chosen by a fixed pre-declared rule) costs $F$ bytes including the 16-B header and 4-B CRC. For
+each region $i$ the sender may add at most one independently coded JPEG crop $q\in\{\text{low},\text{medium},\text{high}\}$
+with exact cost $c_{iq}$ (incl.\ a 6-B record; Fig.~\ref{fig:pipeline}d). With binary $x_{iq}$:
+\begin{equation}
+\max_{x}\ \sum_{i,q}\hat u_{iq}\,x_{iq}\quad\text{s.t.}\quad F+\sum_{i,q}c_{iq}\,x_{iq}\le B,\qquad \sum_q x_{iq}\le 1\ \ \forall i,
+\end{equation}
+a multiple-choice knapsack solved exactly with HiGHS~\cite{huangfu2018highs,virtanen2020scipy}. $\hat u_{iq}$ is the
+predicted drop in the VLM's answer negative log-likelihood (NLL) if crop $q$ of region $i$ is sent. The payload length
+equals the left-hand side exactly (Fig.~\ref{fig:pipeline}e). Budgets are $B=r\cdot|\mathrm{JPEG}_{q50}(I)|$,
+$r\in\{0.15,0.20,0.30,0.45\}$. \emph{Assumptions:} error-free link; the question travels as text for every method; the
+server decodes only received bytes; MedGemma~1.5 4B-it~\cite{sellergren2026medgemma15,medgemma15card} is frozen (BF16,
+greedy decoding, one prompt).
+
+\section{Method, baselines, data and model}
+\textbf{QCAIN} (question-conditioned anatomical importance network, Fig.~\ref{fig:pipeline}b) is a \qcainParams-parameter
+network on frozen BiomedCLIP~\cite{zhang2023biomedclip} region, global and question embeddings. It also uses the predicted
+anatomy occupancy of organs named in the question and the exact crop bytes and distortion. \textbf{Teacher labels}
+$\Delta_{iq}=L_{\text{base}}-L_{iq}$ are the frozen VLM's change in teacher-forced, length-normalized answer NLL when one
+crop is added to the base image (Fig.~\ref{fig:pipeline}a). There are \tlTrainRows\ labels from \tlTrainImg\ training images;
+\tlDevRows\ dev labels serve only for early stopping. Training uses Huber + pairwise-ranking loss with 3 seeds; deployment uses
+the ensemble mean. At deployment the sender never queries the VLM: QCAIN takes \latUtil\,ms and the MILP \latSolve\,ms per
+question on the logged runs. \textbf{Baselines} at matched bytes: global JPEG~\cite{wallace1992jpeg}, resize+JPEG,
+fidelity-only ROI MILP, random ROIs, an untrained question-aware MILP (and with anatomy), greedy instead of MILP, a
+shuffled-question control, and a gold-box oracle (analysis only). \textbf{Data:} SLAKE~\cite{liu2021slake}, English
+visual questions, re-split by image (official splits share \ovTrTe\ train/test images): \nImgTrain/\nImgDev/\nImgTest\
+images.
+
+\section{Progress and results (logged artifacts only)}
+\begin{itemize}
+\item \done\ \textbf{Implementation checks.} \nPayloadsAll\ serialized payloads (dev and test) with 0 budget violations;
+the server code decodes every payload (CRC-checked). MILP solutions equal brute force; all unit tests pass, including
+checks that no test label is accessed and that checkpoints record their training images.
+\item \done\ \textbf{Learning signal.} On held-out dev images, QCAIN ranks single-region gains with mean per-question
+Spearman \qcainSpearman\ (average of 3 seeds; untrained question-aware utility: \heurQSpearman).
+\item \done\ \textbf{Pre-registered test run} (\nTestQA\ questions, \nTestImg\ images; protocol and configuration frozen by
+hash before the run; nothing re-tuned afterwards). At matched bytes QCAIN+MILP beats the untrained question-aware MILP by
+\dTestLAvsHQ\ points, 95\% CI \ciTestLAvsHQ\ (image-clustered bootstrap; success criterion met), while spending only
+\useTestLA\% of the budget (untrained: \useTestHQ\%). It does \emph{not} beat resize+JPEG: \dTestLAvsRJ\ \ciTestLAvsRJ.
+Resize wins at $r{\le}0.20$ and QCAIN at $r{\ge}0.30$. Controls: shuffled question \dTestLAvsLAS\ \ciTestLAvsLAS\ (the
+question matters), MILP vs.\ greedy \dTestLAvsLAG\ \ciTestLAvsLAG, anatomy inputs \dTestLAvsLQ\ \ciTestLAvsLQ, vs.\ global
+JPEG \dTestLAvsGJ\ \ciTestLAvsGJ.
+\end{itemize}
+
+\noindent\begin{minipage}[t]{0.50\linewidth}\vspace{0pt}
+\centering\includegraphics[width=\linewidth]{fig3_rate_accuracy_test.pdf}
+\captionof{figure}{Test accuracy vs.\ byte budget (shaded: 95\% CI of QCAIN+MILP).}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+\captionof{table}{Test accuracy (\%), \nTestQA\ questions, \nTestImg\ images.}
+\small\centering
+\begin{tabular}{@{}lrrr@{}}\toprule
+Method & pooled & $r{=}.15$ & $r{=}.45$\\\midrule
+Global JPEG & \accTestGJ & \accTestGJLow & \accTestGJHigh\\
+Resize+JPEG & \accTestRJ & \accTestRJLow & \accTestRJHigh\\
+Fidelity-only ROI MILP & \accTestRF & \accTestRFLow & \accTestRFHigh\\
+Random ROIs & \accTestRR & \accTestRRLow & \accTestRRHigh\\
+Untrained question MILP & \accTestHQ & \accTestHQLow & \accTestHQHigh\\
+Learned question-only & \accTestLQ & \accTestLQLow & \accTestLQHigh\\
+QCAIN, shuffled question & \accTestLAS & \accTestLASLow & \accTestLASHigh\\
+\textbf{QCAIN+MILP} & \textbf{\accTestLA} & \textbf{\accTestLALow} & \textbf{\accTestLAHigh}\\\midrule
+Gold-box oracle (analysis) & \accTestOA & \accTestOALow & \accTestOAHigh\\
+Full image / text only & \multicolumn{3}{l}{\accTestOrig\ / \accTestText}\\\bottomrule
+\end{tabular}
+\end{minipage}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.66\linewidth]{fig_gallery.pdf}
+\caption{Real SLAKE test images at $r{=}0.15$ (rule-selected: first question naming an organ per modality), with the
+bytes sent and the logged VLM answers; orange boxes: crops sent. Examples illustrate behaviour and are not evidence of a gain.}
+\label{fig:gallery}
+\end{figure}
+
+\section{Limitations and next steps}
+\textbf{Limitations.} One frozen VLM, prompt and dataset (re-split, so not comparable to published SLAKE numbers); 128 test
+images; gains of 1--2 points; NLL labels are noisy surrogates of accuracy; each JPEG crop carries its own headers. Nothing
+here supports clinical use. \textbf{Next.} (1)~\planned\ accuracy-aware training targets and labels for sets of crops;
+(2)~\planned\ a second VLM and prompt; (3)~\planned\ noisy and lossy links; (4)~\planned\ question-grounded boxes (GEMeX)
+once credentialed MIMIC-CXR access is approved.
+
+\textbf{AI use declaration.} Claude Code (Anthropic) wrote and ran the code and experiments, built the figures and
+drafted this report and the slides from logged artifacts, under the author's specification and review (full text:
+\texttt{ai\_use\_declaration.md}).
+
+\clearpage
+\small
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

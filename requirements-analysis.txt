@@ -1,0 +1,11 @@
+# Minimal environment to rebuild every number, table and figure of the final report from the bundled results
+# (no GPU, no model download). The full pipeline needs requirements.txt instead.
+cnsplots==0.8.0
+matplotlib==3.11.2
+numpy==2.4.6
+pandas==3.1.1
+pillow==13.0.0
+pyarrow==26.0.1
+PyYAML==6.0.3
+scipy==1.17.1
+tabulate==0.10.0

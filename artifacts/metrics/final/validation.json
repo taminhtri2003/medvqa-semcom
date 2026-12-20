@@ -1,0 +1,56 @@
+{
+  "roi_rows_rechecked": 29232,
+  "questions": 1218,
+  "images": 314,
+  "milp_calls": 29232,
+  "milp_status_counts": {
+    "optimal": 29232
+  },
+  "milp_vs_dp_max_gap": 1.407337314872142e-06,
+  "milp_vs_dp_gap_gt_1e-6": 29,
+  "milp_solve_ms_median": 10.630438999896796,
+  "milp_solve_ms_p99": 63.89417269002476,
+  "milp_solve_ms_max": 253.11556899987409,
+  "alloc_cost_over_budget": 0,
+  "payload_over_budget": 0,
+  "bytes_mismatch_vs_log": 0,
+  "psnr_max_abs_diff_vs_log": 0.0,
+  "infeasible_rows": 0,
+  "budget_compliance": {
+    "omni_medgemma": {
+      "rows": 50400,
+      "feasible_rows": 47779,
+      "over_budget": 0,
+      "min_slack_bytes": 0,
+      "text_only_fallbacks": 2621
+    },
+    "slake_dev_medgemma": {
+      "rows": 39372,
+      "feasible_rows": 37610,
+      "over_budget": 0,
+      "min_slack_bytes": 0,
+      "text_only_fallbacks": 1762
+    },
+    "slake_test_medgemma": {
+      "rows": 103236,
+      "feasible_rows": 98395,
+      "over_budget": 0,
+      "min_slack_bytes": 0,
+      "text_only_fallbacks": 4841
+    },
+    "vqarad_medgemma": {
+      "rows": 102312,
+      "feasible_rows": 99816,
+      "over_budget": 0,
+      "min_slack_bytes": 0,
+      "text_only_fallbacks": 2496
+    },
+    "vqarad_qwen3vl8b": {
+      "rows": 58464,
+      "feasible_rows": 58397,
+      "over_budget": 0,
+      "min_slack_bytes": 0,
+      "text_only_fallbacks": 67
+    }
+  }
+}

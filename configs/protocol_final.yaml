@@ -1,0 +1,75 @@
+# Final-study protocol. Written 2026-12-18 ~02:40 UTC, BEFORE any VLM evaluation of the upgraded methods or the
+# new baselines, and before any VLM call on VQA-RAD or OmniMedVQA. Frozen by scripts/freeze_final.py after the
+# SLAKE dev run (fills dev_selected_primary, frozen_config_hash and file hashes). run_final.py refuses
+# slake_test / vqarad / omni unless the hash of configs/final_study.yaml matches.
+config: configs/final_study.yaml
+design:
+  training_data: "SLAKE image-grouped re-split, train images only (teacher labels); dev images for early stopping and selection"
+  primary_test_set: "VQA-RAD (Lau et al. 2018), all 314 images, <= 4 QA per image (seeded), 1,218 QA; never used for training, tuning or selection"
+  secondary_test_sets:
+    omni: "OmniMedVQA open-access, CT/MR/X-ray/ultrasound, modality-recognition questions excluded, 600 multiple-choice QA on 600 images (multiple-choice prompt)"
+    slake_test: "SLAKE re-split test (128 images, 1,229 QA). Already used for the interim evaluation; reported as an in-distribution replication, not as untouched evidence"
+  receiver: "MedGemma 1.5 4B-it rev 91850547, BF16, greedy, 16 new tokens; open prompt as interim; multiple-choice prompt for OmniMedVQA"
+  transfer_receiver: "Qwen3-VL-8B-Instruct on VQA-RAD, same payloads, subset of methods (secondary, descriptive)"
+  budgets: "B = floor(r * |JPEG_q50(I)|), r in {0.05, 0.10, 0.15, 0.20, 0.30, 0.45}; infeasible -> text-only answer, scored"
+  metric: "normalized exact match (open/closed, interim rules); option letter for multiple choice"
+upgrades:
+  U1_compact_container: "receiver rebuilds JPEG headers (byte-identical streams); same pixels, fewer bytes"
+  U2_fill_up: "leftover bytes re-code the base at the highest-PSNR (scale, quality) that fits"
+  U3_accuracy_target: "QCAIN trained on sigmoid(m_iq) - sigmoid(m_base), m = first-token log-prob margin of the gold answer"
+candidates_for_primary: [learned_anatomy_cf, learned_acc_cf]
+primary_selection_rule: "higher pooled SLAKE-dev accuracy over the 6 caps; tie -> learned_anatomy_cf"
+primary_contrasts:              # PRIMARY := dev-selected candidate; evaluated on VQA-RAD, pooled over the 6 caps
+  - [PRIMARY, resize_jpeg_c]    # P1: beats the strongest conventional codec in the same (compact JPEG) format
+  - [PRIMARY, learned_anatomy]  # P2: the upgrades improve the interim method
+  - [PRIMARY, heuristic_question_cf]  # P3: learning beats untrained question-aware allocation in the same container
+secondary_contrasts:
+  - [PRIMARY, resize_jpeg]
+  - [PRIMARY, resize_webp]
+  - [PRIMARY, resize_avif]
+  - [PRIMARY, resize_j2k]
+  - [PRIMARY, resize_mbt]
+  - [PRIMARY, pgp_jpeg_c]
+  - [learned_anatomy_c, learned_anatomy]      # U1
+  - [learned_anatomy_cf, learned_anatomy_c]   # U2
+  - [learned_acc_cf, learned_anatomy_cf]      # U3
+  - [resize_jpeg_c, resize_jpeg]              # U1 for the single-stream codec
+  - [pgp_jpeg_c, resize_jpeg_c]               # prompt-guided prefilter vs plain codec
+secondary_analyses:
+  - "all contrasts on OmniMedVQA and SLAKE test"
+  - "low-rate subset r in {0.05, 0.10, 0.15} and per-cap accuracy"
+  - "closed vs open questions; per modality (OmniMedVQA)"
+  - "Qwen3-VL-8B receiver transfer on VQA-RAD"
+  - "Bjontegaard-style rate saving at equal accuracy (descriptive)"
+  - "erasure channel (VQA-RAD, MedGemma): packets of at most 1,200 B, i.i.d. loss p in {0.05, 0.10, 0.20}. Single streams are
+     lost if any packet is lost (text-only answer; expectation computed exactly from the error-free runs), also with
+     2x repetition at half the cap. ROI payloads: header+base mandatory, each crop decodable on its own; one seeded
+     Monte-Carlo loss draw per (QA, cap, p), decoded and answered by the VLM. Reported as expected accuracy (descriptive)"
+statistics:
+  ci: "paired difference, 95% percentile CI, 2,000 bootstrap resamples of image IDs, seed 0"
+  multiplicity: "Holm over the 3 primary contrasts at family-wise alpha 0.05, two-sided bootstrap p-values"
+success_criteria:
+  P1: "Holm-adjusted test rejects and the difference is > 0"
+  P2: "Holm-adjusted test rejects and the difference is > 0"
+  P3: "Holm-adjusted test rejects and the difference is > 0"
+  null_result_policy: "null or negative results are reported as such; no re-tuning after any locked run"
+no_tuning_on_test: true
+dev_selected_primary: learned_anatomy_cf
+frozen_config_hash: c98f2751b656aca6
+dev_pooled_accuracy_of_candidates:
+  learned_anatomy_cf: 0.4512
+  learned_acc_cf: 0.4465
+frozen_at: 2026-12-18T04:55:13+0000
+frozen_files:
+  localizer_4x4.pt: 1f45fa2fe1a4b92a8178a535687009de9bda14936c48ec90873f51cbfb865f7f
+  qcain_acc_anatomy_seed0.pt: f3f068748100bf3f29ae9ec0023a6a8a478f285bb62ac8af283cb425aa036a32
+  qcain_acc_anatomy_seed1.pt: a094d34fa7e9367b47fa4a46b6bf3a6325fe5304ce4bf91b5f9a5ca81d03c148
+  qcain_acc_anatomy_seed2.pt: 1bdfb345c026779df0cf6c808f6bbe4b9e8c56a463fd75d4104e6916dca1e594
+  qcain_anatomy_seed0.pt: a1992f566b1c3af84d9df4983d1ebe8bb7d12db3af4dc31ab61c82ce006bd3de
+  qcain_anatomy_seed1.pt: fc284308add0f56dce886a6dc6e282c9b6c206083447cb09694113798d623114
+  qcain_anatomy_seed2.pt: af03d0ceecf74818255ad6baf4c293a10f50089240e30468910151b87ba1645a
+  qcain_question_seed0.pt: 863a786b8c936001364ba26bfab872562461cc7f2abd7ec7653a427810591625
+  qcain_question_seed1.pt: 65ec71f23f3fffc140ee2a2a07d47c01ee97a9bbb3840b5acf4520547229ca3a
+  qcain_question_seed2.pt: e13bb81e240f11a5a6e7b1b927edce9fb366d175309d3267cf34230160067c63
+  external_manifest.csv: 3c6ab95d1a47a05799990c4ba5471d566882beecbca2d2b89fa0a3447f25b8c8
+  data_manifest.csv: 7e456cd75e2b547039a968c0af092eafe848d89d035e8e9debe0e9ffc3e592bc

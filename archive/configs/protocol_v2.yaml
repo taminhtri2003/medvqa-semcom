@@ -1,0 +1,44 @@
+# v2 protocol (P1-P6). Written 2026-11-08 ~08:25 ICT, BEFORE any v2 VLM evaluation (dev or test).
+# HONESTY NOTE: v2 was designed AFTER the single v1 test run had been seen (v1 lost to resize+JPEG at r<=0.20).
+# The v2 test run is therefore a SECOND frozen evaluation on the same test split, not an untouched one; it is
+# reported as such. All v2 fitting/tuning uses TRAIN labels and DEV selection only; test labels are never read
+# before the frozen run. frozen_config_hash is filled by scripts/freeze_protocol.py --v2 after the dev check.
+same_as_v1: [data split, eval population, VLM + revision + prompt + decoding, budgets, metric, bootstrap statistics]
+config: configs/final_v2.yaml
+candidates_for_primary: [v2_joint, v2_full, v2_prefilter, v2_warp]
+primary_selection_rule: "candidate with the highest POOLED DEV accuracy (ties -> earlier in list); recorded below at freeze time"
+primary_contrasts:              # PRIMARY := dev-selected candidate
+  - [PRIMARY, resize_jpeg]      # H1-v2: beat the strongest conventional codec
+  - [PRIMARY, learned_anatomy]  # improvement over the frozen v1 method
+  - [PRIMARY, heuristic_question]
+secondary_contrasts:
+  - [v2_joint_plain, learned_anatomy]   # P1: joint base/ROI selection
+  - [v2_joint_noint, v2_joint_plain]    # P2: calibration + uncertainty penalty
+  - [v2_joint, v2_joint_noint]          # P3: interaction (redundancy) terms
+  - [v2_dfl, learned_anatomy]           # P4: decision-focused training (v1 pipeline)
+  - [v2_full, v2_joint]                 # P4 inside the joint optimizer
+  - [v2_prefilter, learned_anatomy]     # P5: overhead-free single bitstream vs crop container
+  - [v2_prefilter, resize_jpeg]
+  - [v2_warp, resize_jpeg]              # P6: question-conditioned warp vs uniform resize (same scale rule)
+  - [v2_joint, resize_jpeg]
+  - [v2_full, resize_jpeg]
+success_criteria:
+  test_success_v2: "95% CI lower bound of (PRIMARY - resize_jpeg) > 0 on test"
+  test_improves_v1: "95% CI lower bound of (PRIMARY - learned_anatomy) > 0 on test"
+  null_result_policy: "null or negative results are reported as such; no re-tuning after test"
+no_tuning_on_test: true
+dev_selected_primary: v2_warp
+frozen_config_hash: 366b2ddab4d942e4
+dev_pooled_accuracy_of_candidates: {v2_joint: 0.4320, v2_full: 0.4326, v2_prefilter: 0.4333, v2_warp: 0.4605}
+frozen_at: '2026-11-08T10:08:59+0700'
+frozen_files:
+  basehead_seed0.pt: 8a5a6427dc4b05fdfea31a4884eb1d8d0ab96ebdbdbcca8f52ccd04157ee39b5
+  basehead_seed1.pt: ac39d3844086cc132581985674dceb241391b1f3976f5d9e3ddb9fabe70c1bb4
+  basehead_seed2.pt: c39010ffe0d66a9816d4b092b64745aff3e8fe1a90728ae91a421e72f9c5417b
+  qcain_anatomy_seed0.pt: 4f09115fa5bcafcdff1061547be2bec6e0d55b2b48c00f391f7d3ebd5da91981
+  qcain_anatomy_seed1.pt: 3749202a58ed526775940d79ecc7c4cdb00a4d52f56a61c762d14a8638a76158
+  qcain_anatomy_seed2.pt: d718e3e1ec62f558f518b08190623d9a0db0fa847b11d614ea83996b5fcbf731
+  qcain_dfl_anatomy_seed0.pt: bc2f77b4453feccdf4b3f4851f1206447937889ee1343c8584d86e4c7dd41cee
+  qcain_dfl_anatomy_seed1.pt: 41d5400203e2f4114b4aa33556404df9b68b832ddd983a63798cdf7bef40d8c6
+  qcain_dfl_anatomy_seed2.pt: 5d109208edab7d18ead01098ac3621c5703cca32312ffef1b4a25f3f87c8c4dc
+  calibration.json: e719cba787a8bb9fdeaa4e358bd60b022bae4df6636365424f473f37bd297f9e
